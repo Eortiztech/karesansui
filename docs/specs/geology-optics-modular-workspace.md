@@ -1,0 +1,7 @@
+# Specification: Zero-Ring Optical Patterns, Procedural Geology & Modular Workspace (`v1.8.0`)
+
+## 1. Architectural Objectives
+1. **Zero Radial Ring Artifacts:** Eliminate 100% of radial `length(pt - center)` ring equations from `kernels.metal` and replace them with 6 mathematically crisp optical refraction patterns (`KSOpticalPattern`: *Linear Flutes*, *Cross-Reeded Prismatic*, *Wave-Interference Moiré*, *Herringbone / Chevron*, *Organic Curl Streamlines*, and *Macro Lens Fresnel Bands*).
+2. **Two-Pass Domain-Warped Geological Heightfield:** Implement `getGeologicalHeight(pt, uniforms)` supporting 6 natural biomes (`KSGeologyBiome`: *Volcanic Basalt & Caldera*, *Aeolian Sand Dunes*, *Karst Limestone Terraces*, *Glacial Fjord & Pack Ice*, *Sedimentary Canyon Strata*, and *Coastal Tide Flats*) with an independent **Randomize Landscape (`⌘G`)** action that mutates geological seed, biome, warp, scale, terracing, and strata orientation while keeping the active pigment harmony locked.
+3. **176-Byte Shared C/Metal ABI:** Compact `KSSceneUniforms` (`11 * 16 = 176` bytes, verified via `ZEN_STATIC_ASSERT` in C17, Metal 3.1, Swift 6 `CoreCTests`, and Python `ctypes` in `verify_oracle.py`).
+4. **Modular 6-Card Desktop Workspace:** Keep `90%+` unobstructed live Metal viewport (`WindowToolbarStyle.unified`) with 6 collapsible (`DisclosureGroup`), drag-reorderable, floating-`NSPanel` pop-out inspector modules persisted via `UserDefaults` (`WorkspaceLayoutManager`) and instant `⌘0` minimalist layout reset.

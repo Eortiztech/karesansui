@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify-macos:
+    name: Build, Sanitize & Verify (macOS 15)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Python C17 Ground-Truth & Clean-Room Oracle
+        run: python3 tools/verify_oracle.py
+
+      - name: Build Release Executables (Swift 6 + ISO C17)
+        run: swift build -c release -Xcc -Wall -Xcc -Wextra -Xcc -Werror -Xcc -Wconversion
+
+      - name: Run Swift Testing Suite (CoreC & AppEngine)
+        run: swift test -Xcc -Wall -Xcc -Wextra -Xcc -Werror -Xcc -Wconversion
+
+      - name: CLI Smoke Test (WAV Loop & Scene Digest)
+        run: |
+          BIN_PATH="$(swift build -c release --show-bin-path)"
+          "$BIN_PATH/karesansui-cli" --seed 20261129 --theme moss --wav /tmp/ci_calm.wav --duration 2
+          ls -lh /tmp/ci_calm.wav
