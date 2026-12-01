@@ -4,18 +4,18 @@ import Foundation
 struct CLIOptions: Sendable {
     var seed: UInt64 = 0x2026_1129
     var geologySeed: UInt64?
-    var opticalPattern: OpticalPattern = .curlStreamlines
-    var geologyBiome: GeologyBiome = .coastalTideFlats
-    var harmonyId: Int = 348
+    var opticalPattern: OpticalPattern = .linearFlutes
+    var geologyBiome: GeologyBiome = .modernSplitPrism
+    var harmonyId: Int = 1
     var explicitColors: Int?
-    var explicitTheme: LightingTheme?
-    var width: Int = 5_120
-    var height: Int = 2_880
+    var colorSeparation: Float = 0.88
+    var width: Int = 2_560
+    var height: Int = 1_600
     var samples: UInt32 = 4
     var density: Float = 1.0
     var depth: Float = 1.0
     var refraction: Float = 1.0
-    var specular: Float = 0.95
+    var specular: Float = 0.90
     var domainWarp: Float?
     var terrainScale: Float?
     var rotationDegrees: Float = 0.0
@@ -28,8 +28,6 @@ struct CLIOptions: Sendable {
     var outputHEICPath: String?
     var outputMobileSolarDir: String?
     var outputAllThreeFolder: String?
-    var outputWAVPath: String?
-    var wavDurationSeconds: UInt32 = 30
     var showHelp: Bool = false
 }
 
@@ -45,29 +43,29 @@ enum CLIParseError: Error, LocalizedError {
 
 func printCLIHelp() {
     let usage = """
-    karesansui-cli — 6-Pattern Optical, 6-Biome Geology, Pigment Harmony & Tape-Loop CLI
+    karesansui-cli — Modern & Nature Optical Glass Wallpaper Renderer (Apple Silicon M1+)
 
     USAGE:
       karesansui-cli [OPTIONS]
 
     OPTIONS:
-      --pattern <name>        linear | cross | moire | herringbone | curl | fresnel (default: curl)
-      --biome <name>          volcanic | dunes | karst | glacial | strata | tide (default: tide)
-      --harmony <1..420>      Archival Pigment Harmony Series I (#1-#348) or II (#349-#420) (default: 348)
+      --biome <name>          modern | monolith | sanctuary | volcanic | dunes | karst | glacial | strata | tide
+      --pattern <name>        linear | cross | moire | herringbone | curl | fresnel (default: linear)
+      --harmony <1..420>      Archival Pigment Harmony Series I (#1-#348) or II (#349-#420) (default: 1)
       --colors <1..4>         Clamp active shader color channels
-      --seed <uint64>         Optical & musical seed (default: 539365673)
-      --geo-seed <uint64>     Independent geological terrain seed
+      --separation <0..1>     Crisp pigment zone separation 0.0..1.0 (default: 0.88)
+      --seed <uint64>         Optical pattern seed (default: 539365673)
+      --geo-seed <uint64>     Independent surface/geological seed
       --warp <float>          Tectonic domain warp 0.0..2.0
-      --scale <float>         Geological terrain scale 0.35..2.50
+      --scale <float>         Surface / terrain scale 0.35..2.50
       --density <float>       Flute frequency multiplier 0.4..2.0 (default: 1.0)
       --refraction <float>    Optical refraction strength 0.0..2.0 (default: 1.0)
-      --specular <float>      Specular highlight intensity 0.0..2.0 (default: 0.95)
+      --specular <float>      Specular highlight intensity 0.0..2.0 (default: 0.90)
       --angle <degrees>       Optical flute rotation -180..180 (default: 0)
-      --theme <name>          mixolydian | lydian | hirajoshi | dorian
       --solar-hour <0..24>    Enable dynamic solar lighting at specific hour
       --lat <name>            dallas | portland | kyoto | equatorial (default: dallas)
       --frames <8|12|16>      Keyframe count for Solar Dynamic .heic / mobile set (default: 16)
-      --preset <name>         desktop5k | laptop | mobile | reference6k
+      --preset <name>         laptop | desktop5k | mobile | reference6k (default: laptop 2560x1600)
       --width <px>            Custom pixel width
       --height <px>           Custom pixel height
       --samples <1|2|4>       RGSS supersampling quality (default: 4)
@@ -75,16 +73,14 @@ func printCLIHelp() {
       --heic <path.heic>      Render native macOS Solar Dynamic .heic wallpaper
       --mobile-solar <dir>    Render numbered Mobile Portrait 16-bit PNG solar keyframes
       --all3 <folder>         Render matched Desktop 5K + Laptop 16:10 + Mobile Portrait PNG set
-      --wav <path.wav>        Render seamless stereo ambient WAV loop
-      --duration <sec>        WAV loop duration in seconds (default: 30)
       -h, --help              Display this help text
     """
     print(usage)
 }
 
 private let presetDimensions: [String: (Int, Int)] = [
+    "laptop": (2_560, 1_600), "16x10": (2_560, 1_600),
     "desktop5k": (5_120, 2_880), "5k": (5_120, 2_880), "studio5k": (5_120, 2_880),
-    "laptop": (2_560, 1_600), "16x10": (2_560, 1_600), "mba": (2_560, 1_600),
     "mobile": (1_206, 2_622), "portrait": (1_206, 2_622),
     "reference6k": (6_016, 3_384), "6k": (6_016, 3_384)
 ]
@@ -135,11 +131,8 @@ private let optionTable: [String: OptionMutator] = [
     "--colors": { raw, opts in
         opts.explicitColors = try parseBoundedInt(raw, range: 1...4, label: "--colors")
     },
-    "--theme": { raw, opts in
-        guard let thm = LightingTheme.fromSlug(raw) else {
-            throw CLIParseError.message("Invalid --theme '\(raw)'.")
-        }
-        opts.explicitTheme = thm
+    "--separation": { raw, opts in
+        opts.colorSeparation = try parseBoundedFloat(raw, range: 0.0...1.0, label: "--separation")
     },
     "--preset": { raw, opts in
         guard let dims = presetDimensions[raw.lowercased()] else {
@@ -208,11 +201,7 @@ private let optionTable: [String: OptionMutator] = [
         opts.outputMobileSolarDir = raw
         opts.solarEnabled = true
     },
-    "--all3": { raw, opts in opts.outputAllThreeFolder = raw },
-    "--wav": { raw, opts in opts.outputWAVPath = raw },
-    "--duration": { raw, opts in
-        opts.wavDurationSeconds = UInt32(try parseBoundedInt(raw, range: 1...600, label: "--duration"))
-    }
+    "--all3": { raw, opts in opts.outputAllThreeFolder = raw }
 ]
 
 func parseCLIArguments(_ args: [String]) throws -> CLIOptions {
@@ -283,17 +272,6 @@ private func executeExports(
         let written = try await coordinator.exportMatchedThreeScreenSet(config: config, into: folderURL)
         print("[Karesansui] Exported \(written.count)-screen 16-bit set -> \(folderURL.path)")
     }
-
-    if let wavPath = opts.outputWAVPath {
-        let wavURL = URL(fileURLWithPath: wavPath)
-        try await coordinator.exportAmbientWAV(
-            config: config,
-            durationSeconds: opts.wavDurationSeconds,
-            sampleRate: 48_000,
-            to: wavURL
-        )
-        print("[Karesansui] Exported seamless WAV (\(opts.wavDurationSeconds)s) -> \(wavURL.path)")
-    }
 }
 
 @main
@@ -313,6 +291,7 @@ struct KaresansuiCLI {
                 geologyBiome: opts.geologyBiome,
                 harmonyCombinationId: opts.harmonyId,
                 activeColorCount: opts.explicitColors,
+                colorSeparation: opts.colorSeparation,
                 rakeDensity: opts.density,
                 fluteDepth: opts.depth,
                 refractionStrength: opts.refraction,
@@ -320,7 +299,6 @@ struct KaresansuiCLI {
                 rotationDegrees: opts.rotationDegrees,
                 terrainScale: opts.terrainScale,
                 domainWarp: opts.domainWarp,
-                theme: opts.explicitTheme,
                 solarEnabled: opts.solarEnabled,
                 solarHour: opts.solarHour,
                 solarWarmth: opts.solarWarmth,
@@ -337,7 +315,7 @@ struct KaresansuiCLI {
             let combo = PigmentHarmonyCatalog.combination(id: config.harmonyCombinationId)
             let hexDigest = String(format: "%016llX", digest)
             print(
-                "[Karesansui] Harmony=\(combo.codeLabel) Biome=\(config.geologyBiome.shortTitle) "
+                "[Karesansui] Harmony=\(combo.codeLabel) Surface=\(config.geologyBiome.shortTitle) "
                     + "Pattern=\(config.opticalPattern.shortTitle) Digest=0x\(hexDigest)"
             )
             try await executeExports(opts: opts, config: config, coordinator: coordinator)

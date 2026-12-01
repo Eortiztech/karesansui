@@ -8,7 +8,7 @@ on:
 
 jobs:
   verify-macos:
-    name: Build, Sanitize & Verify (macOS 15)
+    name: Build, Sanitize & Verify (macOS 15 / arm64 M1+ Target)
     runs-on: macos-15
     steps:
       - name: Checkout repository
@@ -23,8 +23,8 @@ jobs:
       - name: Run Swift Testing Suite (CoreC & AppEngine)
         run: swift test -Xcc -Wall -Xcc -Wextra -Xcc -Werror -Xcc -Wconversion
 
-      - name: CLI Smoke Test (WAV Loop & Scene Digest)
+      - name: CLI Smoke Test (Modern Split Prism & Volcanic Digest)
         run: |
           BIN_PATH="$(swift build -c release --show-bin-path)"
-          "$BIN_PATH/karesansui-cli" --seed 20261129 --theme moss --wav /tmp/ci_calm.wav --duration 2
-          ls -lh /tmp/ci_calm.wav
+          "$BIN_PATH/karesansui-cli" --biome modern --pattern linear --harmony 1 --separation 0.90
+          "$BIN_PATH/karesansui-cli" --biome volcanic --pattern curl --harmony 397 --separation 0.88

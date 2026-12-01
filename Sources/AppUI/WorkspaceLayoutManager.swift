@@ -1,35 +1,32 @@
 import Foundation
 import Observation
 
-/// Six independent, collapsible, reorderable, and pop-out studio inspector modules.
+/// Five independent, collapsible, reorderable, and pop-out visual studio inspector modules.
 public enum WorkspaceModuleID: String, CaseIterable, Identifiable, Codable, Sendable {
     case geology
     case optics
     case pigmentHarmony
     case solarLight
-    case soundscape
     case screenExport
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .geology:        return "Geological Environment"
+        case .geology:        return "Surface & Landscape"
         case .optics:         return "Optical Glass Pattern"
-        case .pigmentHarmony: return "Archival Pigment Palette"
+        case .pigmentHarmony: return "Pigment Harmony & Separation"
         case .solarLight:     return "Solar & Atmospheric Light"
-        case .soundscape:     return "Generative Tape Soundscape"
         case .screenExport:   return "Display Framing & Export"
         }
     }
 
     public var headerBadge: String {
         switch self {
-        case .geology:        return "GEOLOGICAL ENVIRONMENT"
+        case .geology:        return "SURFACE & LANDSCAPE"
         case .optics:         return "OPTICAL GLASS PATTERN"
-        case .pigmentHarmony: return "ARCHIVAL PIGMENT PALETTE"
+        case .pigmentHarmony: return "PIGMENT & COLOR SEPARATION"
         case .solarLight:     return "SOLAR & ATMOSPHERIC LIGHT"
-        case .soundscape:     return "GENERATIVE TAPE SOUNDSCAPE"
         case .screenExport:   return "DISPLAY FRAMING & EXPORT"
         }
     }
@@ -40,7 +37,6 @@ public enum WorkspaceModuleID: String, CaseIterable, Identifiable, Codable, Send
         case .optics:         return "camera.aperture"
         case .pigmentHarmony: return "swatchpalette"
         case .solarLight:     return "sun.and.horizon"
-        case .soundscape:     return "waveform.path"
         case .screenExport:   return "rectangle.on.rectangle"
         }
     }
@@ -51,9 +47,9 @@ public enum WorkspaceModuleID: String, CaseIterable, Identifiable, Codable, Send
 @Observable
 public final class WorkspaceLayoutManager {
     private enum StorageKey {
-        static let order = "karesansui.workspace.v18.order"
-        static let visible = "karesansui.workspace.v18.visible"
-        static let collapsed = "karesansui.workspace.v18.collapsed"
+        static let order = "karesansui.workspace.v20.order"
+        static let visible = "karesansui.workspace.v20.visible"
+        static let collapsed = "karesansui.workspace.v20.collapsed"
     }
 
     private let defaults: UserDefaults
@@ -66,7 +62,7 @@ public final class WorkspaceLayoutManager {
         self.defaults = defaults
         let defaultOrder = WorkspaceModuleID.allCases
         let defaultVisible = Set(WorkspaceModuleID.allCases)
-        let defaultCollapsed: Set<WorkspaceModuleID> = [.soundscape]
+        let defaultCollapsed: Set<WorkspaceModuleID> = []
 
         if let data = defaults.data(forKey: StorageKey.order),
            let decoded = try? JSONDecoder().decode([WorkspaceModuleID].self, from: data),
@@ -163,7 +159,7 @@ public final class WorkspaceLayoutManager {
         let previouslyPopped = poppedOutModules
         moduleOrder = WorkspaceModuleID.allCases
         visibleModules = Set(WorkspaceModuleID.allCases)
-        collapsedModules = [.soundscape]
+        collapsedModules = []
         poppedOutModules.removeAll()
         persist()
         return previouslyPopped

@@ -5,7 +5,6 @@ import SwiftUI
 public struct MainStudioView: View {
     @Bindable var viewModel: StudioViewModel
     @Environment(\.undoManager) private var undoManager
-    @State private var showSoundscapePopover: Bool = false
 
     public init(viewModel: StudioViewModel) {
         self.viewModel = viewModel
@@ -69,8 +68,7 @@ public struct MainStudioView: View {
                                 pipeline: viewModel.pipeline,
                                 config: viewModel.config,
                                 targetAspectRatio: targetRatio,
-                                previewSamples: viewModel.previewSamples,
-                                notePulse: viewModel.liveNotePulse
+                                previewSamples: viewModel.previewSamples
                             )
 
                             if viewModel.selectedPreset == .mobilePortrait && viewModel.showSafeZoneGuides {
@@ -107,7 +105,7 @@ public struct MainStudioView: View {
                     .controlSize(.small)
             } else {
                 Circle()
-                    .fill(viewModel.activeCombination.shaderSlots.color3.swiftUIColor)
+                    .fill(viewModel.activeCombination.shaderSlots.color2.swiftUIColor)
                     .frame(width: 7, height: 7)
             }
             Text(viewModel.statusMessage)
@@ -132,26 +130,39 @@ public struct MainStudioView: View {
     @ToolbarContentBuilder
     private var studioToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            Picker(
+                "Style",
+                selection: Binding(
+                    get: { viewModel.config.geologyBiome.category },
+                    set: { viewModel.selectSurfaceCategory($0, undoManager: undoManager) }
+                )
+            ) {
+                Text("Modern").tag(SurfaceCategory.modernOriginal)
+                Text("Nature").tag(SurfaceCategory.natureLandscapes)
+            }
+            .pickerStyle(.segmented)
+            .help("Switch between Modern Original architectural glass styles and Nature Landscape biomes")
+
             Button {
                 viewModel.randomizeLandscape(undoManager: undoManager)
             } label: {
-                Label("Random Landscape", systemImage: "globe.americas.fill")
+                Label("Random Surface", systemImage: "globe.americas.fill")
             }
-            .help("Randomize procedural geological landscape while keeping pigment harmony locked (⌘G)")
+            .help("Randomize surface or geological formation while keeping pigment harmony locked (⌘G)")
 
             Button {
                 viewModel.randomizeHarmonyPalette(undoManager: undoManager)
             } label: {
                 Label("Random Palette", systemImage: "sparkles")
             }
-            .help("Random Series I & II pigment harmony with smooth shader transition (⇧⌘R)")
+            .help("Random Series I & II pigment harmony with crisp color separation (⇧⌘R)")
 
             Button {
                 viewModel.randomizeActiveColorCount(undoManager: undoManager)
             } label: {
                 Label("Random Colors", systemImage: "dice")
             }
-            .help("Randomize active pigment harmony color count (1–4 channels)")
+            .help("Randomize active pigment harmony color count (1–4 separated zones)")
 
             Button {
                 viewModel.toggleDayCyclePlayback()
@@ -161,7 +172,7 @@ public struct MainStudioView: View {
                     systemImage: viewModel.isPlayingDayCycle ? "pause.fill" : "play.fill"
                 )
             }
-            .help("Play or pause live 24-hour solar arc across terrain & fluted glass")
+            .help("Play or pause live 24-hour solar arc")
 
             Button {
                 viewModel.exportSelectedPresetInteractive()
@@ -170,21 +181,6 @@ public struct MainStudioView: View {
             }
             .disabled(viewModel.isBusy)
             .help("Export lossless 16-bit PNG at selected display resolution (⌘E)")
-
-            Button {
-                showSoundscapePopover.toggle()
-            } label: {
-                Label(
-                    "Soundscape",
-                    systemImage: viewModel.isAudioPlaying ? "speaker.wave.2.fill" : "speaker.slash.fill"
-                )
-            }
-            .popover(isPresented: $showSoundscapePopover, arrowEdge: .bottom) {
-                SoundscapeControlCard(viewModel: viewModel)
-                    .frame(width: 268)
-                    .padding(8)
-            }
-            .help("Open Asynchronous 7-Loop Tape Soundscape controls")
 
             modulesToolbarMenu
 
@@ -255,7 +251,7 @@ public struct MainStudioView: View {
     }
 }
 
-/// Proportional Mobile Portrait Lock Screen safe-zone guide overlay (Top Pill, Clock, Widgets, Bottom Bar).
+/// Proportional Mobile Portrait Lock Screen safe-zone guide overlay.
 struct MobileLockScreenGuideOverlay: View {
     var body: some View {
         GeometryReader { geo in

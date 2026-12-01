@@ -173,7 +173,7 @@ public enum SolarHEICExporter {
 
         for (offset, entry) in frames.enumerated() {
             try autoreleasepool {
-                let cgImage = try pipeline.renderCGImage16(uniforms: entry.uniforms)
+                let cgImage = try pipeline.renderCGImage8ForHEIC(uniforms: entry.uniforms)
                 if offset == 0 {
                     CGImageDestinationAddImageAndMetadata(
                         destination,

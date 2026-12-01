@@ -2,6 +2,12 @@ import AppEngine
 import Foundation
 
 extension StudioViewModel {
+    public func selectSurfaceCategory(_ category: SurfaceCategory, undoManager: UndoManager?) {
+        guard config.geologyBiome.category != category else { return }
+        let defaultBiome: GeologyBiome = category == .modernOriginal ? .modernSplitPrism : .volcanicBasalt
+        selectGeologyBiome(defaultBiome, undoManager: undoManager)
+    }
+
     public func selectGeologyBiome(_ biome: GeologyBiome, undoManager: UndoManager?) {
         var updated = config
         updated.applyBiomeDefaults(biome)
@@ -14,11 +20,10 @@ extension StudioViewModel {
         applyConfig(updated, undoManager: undoManager, actionName: "Select \(pattern.shortTitle)")
     }
 
-    /// Generates a fresh procedural geological landscape while keeping the active pigment harmony locked.
     public func randomizeLandscape(undoManager: UndoManager?) {
         var updated = config
         updated.randomizeLandscapeOnly()
-        applyConfig(updated, undoManager: undoManager, actionName: "Randomize Geological Landscape")
+        applyConfig(updated, undoManager: undoManager, actionName: "Randomize Surface")
         let geoHex = String(updated.geologySeed & 0xFFFF, radix: 16, uppercase: true)
         statusMessage = "\(updated.geologyBiome.shortTitle) (#\(geoHex)) · "
             + "Harmony \(activeCombination.codeLabel) Locked"
@@ -32,7 +37,6 @@ extension StudioViewModel {
         if let nextPattern = OpticalPattern.allCases.filter({ $0 != config.opticalPattern }).randomElement() {
             updated.opticalPattern = nextPattern
         }
-        audioPlayer.reseedLoops(seed: nextSeed)
         applyConfig(updated, undoManager: undoManager, actionName: "Randomize Optical Glass Pattern")
     }
 
@@ -48,7 +52,7 @@ extension StudioViewModel {
         colorCountFilter = filter
         if let exactCount = filter.swatchCount {
             config.activeColorCount = exactCount
-            statusMessage = "Filtered to \(filter.title) · \(activeLoopLayerLabel)"
+            statusMessage = "Filtered to \(filter.title)"
         } else {
             statusMessage = "Showing all 420 Series I & Series II pigment harmonies"
         }
@@ -60,8 +64,8 @@ extension StudioViewModel {
         var updated = config
         updated.activeColorCount = clamped
         applyConfig(updated, undoManager: undoManager, actionName: "Set Active Color Count")
-        statusMessage = "\(activeCombination.codeLabel) · \(clamped) color"
-            + (clamped == 1 ? "" : "s") + " · \(activeLoopLayerLabel)"
+        statusMessage = "\(activeCombination.codeLabel) · \(clamped) separated color zone"
+            + (clamped == 1 ? "" : "s")
     }
 
     public func randomizeActiveColorCount(undoManager: UndoManager?) {
@@ -79,19 +83,6 @@ extension StudioViewModel {
     public func selectScreenPreset(_ preset: WallpaperPreset) {
         selectedPreset = preset
         statusMessage = "\(preset.title) (\(preset.aspectLabel)) · \(activeCombination.codeLabel)"
-    }
-
-    public func reseedTapeLoops() {
-        let freshSeed = UInt64.random(in: 1...0xFFFF_FFFF_FFFF)
-        audioPlayer.reseedLoops(seed: freshSeed)
-        statusMessage = "Reseeded 7 asynchronous tape loops (\(config.theme.shortTitle))"
-    }
-
-    public func toggleAmbientAudio() {
-        isAudioPlaying.toggle()
-        statusMessage = isAudioPlaying
-            ? "\(config.theme.shortTitle) · \(activeLoopLayerLabel) active"
-            : "Ambient soundscape muted"
     }
 
     public func toggleModulePopOut(_ module: WorkspaceModuleID) {

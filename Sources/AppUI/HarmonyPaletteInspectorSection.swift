@@ -15,6 +15,12 @@ struct HarmonyPaletteInspectorSection: View {
         VStack(alignment: .leading, spacing: 10) {
             activeCombinationCard
             activeColorCountRow
+            InspectorSliderRow(
+                title: "Color Separation",
+                valueText: String(format: "%.0f%%", viewModel.config.colorSeparation * 100.0),
+                binding: $viewModel.config.colorSeparation,
+                range: 0.00...1.00
+            )
             catalogFilterAndRandomRow
             searchFieldRow
             swatchCatalogGrid

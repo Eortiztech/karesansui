@@ -102,7 +102,7 @@ void ks_generate_scene(
     }
 
     const uint32_t pattern = (config->optical_pattern <= 5U) ? config->optical_pattern : 0U;
-    const uint32_t biome   = (config->geology_biome <= 5U) ? config->geology_biome : 5U;
+    const uint32_t biome   = (config->geology_biome <= 8U) ? config->geology_biome : 6U;
 
     const float density_norm   = ks_clampf_scene(config->flute_density, 0.35f, 2.20f);
     const float depth_norm     = ks_clampf_scene(config->flute_depth, 0.35f, 2.00f);
@@ -117,6 +117,7 @@ void ks_generate_scene(
     const float blend_amt      = ks_clampf_scene(config->flute_terrain_blend, 0.0f, 1.0f);
     const float strata_deg     = ks_clampf_scene(config->strata_angle_degrees, -180.0f, 180.0f);
     const float elev_contrast  = ks_clampf_scene(config->elevation_contrast, 0.40f, 1.80f);
+    const float col_separation = ks_clampf_scene(config->color_separation, 0.0f, 1.0f);
     const uint32_t samples     = (config->samples >= 4U) ? 4U : ((config->samples == 2U) ? 2U : 1U);
 
     uint64_t opt_rng = config->seed ^ 0x4B41524553414E53ULL;
@@ -176,7 +177,7 @@ void ks_generate_scene(
     out_uniforms->solar_altitude       = ks_clampf_scene(config->solar_altitude, -30.0f, 75.0f);
     out_uniforms->solar_azimuth        = ks_clampf_scene(config->solar_azimuth, 0.0f, 360.0f);
     out_uniforms->solar_warmth         = ks_clampf_scene(config->solar_warmth, 0.0f, 1.0f);
-    out_uniforms->note_pulse           = ks_clampf_scene(config->note_pulse, 0.0f, 1.0f);
+    out_uniforms->color_separation     = col_separation;
     out_uniforms->pattern_blend        = pat_blend;
 }
 

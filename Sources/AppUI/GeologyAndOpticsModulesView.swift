@@ -1,7 +1,7 @@
 import AppEngine
 import SwiftUI
 
-/// Module 1: Procedural Geological Environment (6 Biomes, Independent Randomizer, Tectonic Sliders).
+/// Module 1: Surface & Landscape (Modern Original Studio Styles + 6 Nature Landscape Biomes).
 struct GeologicalEnvironmentModuleView: View {
     @Bindable var viewModel: StudioViewModel
     @Environment(\.undoManager) private var undoManager
@@ -12,9 +12,30 @@ struct GeologicalEnvironmentModuleView: View {
     ]
 
     var body: some View {
+        let activeCategory = viewModel.config.geologyBiome.category
+        let displayedCases = activeCategory == .modernOriginal
+            ? GeologyBiome.modernCases
+            : GeologyBiome.natureCases
+
         VStack(alignment: .leading, spacing: 9) {
+            Picker(
+                "Style Family",
+                selection: Binding(
+                    get: { activeCategory },
+                    set: { nextCat in
+                        viewModel.selectSurfaceCategory(nextCat, undoManager: undoManager)
+                    }
+                )
+            ) {
+                ForEach(SurfaceCategory.allCases) { cat in
+                    Text(cat.title).tag(cat)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+
             LazyVGrid(columns: biomeColumns, spacing: 6) {
-                ForEach(GeologyBiome.allCases) { biome in
+                ForEach(displayedCases) { biome in
                     CompactChoiceTile(
                         title: biome.shortTitle,
                         symbolName: biome.symbolName,
@@ -30,7 +51,11 @@ struct GeologicalEnvironmentModuleView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "dice.fill")
-                    Text("Randomize Landscape")
+                    Text(
+                        activeCategory == .modernOriginal
+                            ? "Randomize Modern Layout"
+                            : "Randomize Landscape"
+                    )
                     Spacer()
                     Text("⌘G")
                         .font(.system(.caption2, design: .monospaced))
@@ -40,34 +65,34 @@ struct GeologicalEnvironmentModuleView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
-            .help("Generate a new geological formation while keeping your pigment harmony locked (⌘G)")
+            .help("Generate a new surface formation while keeping your pigment harmony locked (⌘G)")
 
             InspectorSliderRow(
-                title: "Terrain Scale",
+                title: activeCategory == .modernOriginal ? "Plane Scale" : "Terrain Scale",
                 valueText: String(format: "%.2f×", viewModel.config.terrainScale),
                 binding: $viewModel.config.terrainScale,
                 range: 0.40...2.40
             )
             InspectorSliderRow(
-                title: "Tectonic Domain Warp",
+                title: activeCategory == .modernOriginal ? "Prism Curvature" : "Tectonic Domain Warp",
                 valueText: String(format: "%.2f", viewModel.config.domainWarp),
                 binding: $viewModel.config.domainWarp,
                 range: 0.00...1.95
             )
             InspectorSliderRow(
-                title: "Strata Terracing",
+                title: activeCategory == .modernOriginal ? "Panel Stepping" : "Strata Terracing",
                 valueText: String(format: "%.0f%%", viewModel.config.strataTerracing * 100.0),
                 binding: $viewModel.config.strataTerracing,
                 range: 0.00...1.00
             )
             InspectorSliderRow(
-                title: "Erosion Smoothness",
-                valueText: String(format: "%.0f%%", viewModel.config.erosionSmoothness * 100.0),
-                binding: $viewModel.config.erosionSmoothness,
-                range: 0.00...1.00
+                title: "Plane / Fault Angle",
+                valueText: String(format: "%+.0f°", viewModel.config.strataAngleDegrees),
+                binding: $viewModel.config.strataAngleDegrees,
+                range: -180.0...180.0
             )
             InspectorSliderRow(
-                title: "Flute-to-Terrain Blend",
+                title: "Flute-to-Surface Blend",
                 valueText: String(format: "%.0f%%", viewModel.config.fluteTerrainBlend * 100.0),
                 binding: $viewModel.config.fluteTerrainBlend,
                 range: 0.00...1.00
@@ -134,7 +159,7 @@ struct OpticalPatternModuleView: View {
     }
 }
 
-/// Module 6: Display Framing & Lossless / Solar Dynamic Exports.
+/// Module 5: Display Framing & Lossless / Solar Dynamic Exports.
 struct ScreenExportModuleView: View {
     @Bindable var viewModel: StudioViewModel
 
@@ -156,8 +181,8 @@ struct ScreenExportModuleView: View {
                     set: { viewModel.selectScreenPreset($0) }
                 )
             ) {
-                Text("5K").tag(WallpaperPreset.desktop5K)
                 Text("16:10").tag(WallpaperPreset.laptop16x10)
+                Text("5K").tag(WallpaperPreset.desktop5K)
                 Text("Mobile").tag(WallpaperPreset.mobilePortrait)
                 Text("6K").tag(WallpaperPreset.reference6K)
             }
@@ -191,19 +216,16 @@ struct ScreenExportModuleView: View {
 
             HStack {
                 Spacer()
-                Menu("Batch & Audio Exports…") {
+                Menu("Batch & Desktop Wallpaper…") {
                     Button("Export All 3 Screen Sizes (PNG)…") {
                         viewModel.exportAllThreeSizesInteractive()
                     }
                     Button("Export Mobile Portrait Solar Frame Set…") {
                         viewModel.exportMobileSolarFramesInteractive()
                     }
+                    Divider()
                     Button("Set as macOS Desktop Wallpaper") {
                         viewModel.setAsDesktopWallpaper()
-                    }
-                    Divider()
-                    Button("Export 45s Polyphonic Ambient WAV Loop…") {
-                        viewModel.exportCalmAudioLoopInteractive()
                     }
                 }
                 .font(.caption2)
@@ -213,7 +235,7 @@ struct ScreenExportModuleView: View {
     }
 }
 
-/// Shared compact tactile selection button for 6-item Optics & Geology grids.
+/// Shared compact tactile selection button for Optics & Surface grids.
 struct CompactChoiceTile: View {
     let title: String
     let symbolName: String

@@ -70,7 +70,7 @@ extension StudioViewModel {
     public func setAsDesktopWallpaper() {
         let snapshot = config
         isBusy = true
-        statusMessage = "Rendering 5K 16-bit wallpaper for macOS Desktop…"
+        statusMessage = "Rendering native display 16-bit wallpaper…"
 
         Task {
             do {
@@ -78,36 +78,6 @@ extension StudioViewModel {
                 self.statusMessage = "Applied desktop wallpaper (\(savedURL.lastPathComponent))"
             } catch {
                 self.statusMessage = "Wallpaper update failed: \(error)"
-            }
-            self.isBusy = false
-        }
-    }
-
-    public func exportCalmAudioLoopInteractive() {
-        let hexSeed = String(config.seed, radix: 16, uppercase: true)
-        let panel = NSSavePanel()
-        panel.title = "Export Seamless Ambient WAV Loop (45s)"
-        panel.allowedContentTypes = [.wav]
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = "Karesansui_Ambient_\(hexSeed).wav"
-
-        guard panel.runModal() == .OK, let targetURL = panel.url else { return }
-
-        let snapshot = config
-        isBusy = true
-        statusMessage = "Synthesizing seamless 48 kHz stereo ambient WAV loop…"
-
-        Task {
-            do {
-                try await coordinator.exportAmbientWAV(
-                    config: snapshot,
-                    durationSeconds: 45,
-                    sampleRate: 48_000,
-                    to: targetURL
-                )
-                self.statusMessage = "Saved ambient WAV loop: \(targetURL.lastPathComponent)"
-            } catch {
-                self.statusMessage = "WAV export failed: \(error)"
             }
             self.isBusy = false
         }
@@ -122,14 +92,15 @@ extension StudioViewModel {
 
         config.solarEnabled = true
         isPlayingDayCycle = true
+        previewSamples = 1
         statusMessage = "Playing 24-hour solar arc (\(config.latitudePreset.title))…"
 
         dayCycleTask?.cancel()
         dayCycleTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(16))
+                try? await Task.sleep(for: .milliseconds(24))
                 guard let self, self.isPlayingDayCycle else { break }
-                var nextHour = self.config.solarHour + 0.035
+                var nextHour = self.config.solarHour + 0.045
                 if nextHour >= 24.0 {
                     nextHour -= 24.0
                 }
@@ -140,13 +111,14 @@ extension StudioViewModel {
 
     public func stopDayCyclePlayback() {
         isPlayingDayCycle = false
+        previewSamples = 2
         dayCycleTask?.cancel()
         dayCycleTask = nil
     }
 
     public func exportSolarDynamicHEICInteractive() {
         stopDayCyclePlayback()
-        let targetPreset: WallpaperPreset = (selectedPreset == .laptop16x10) ? .laptop16x10 : .desktop5K
+        let targetPreset: WallpaperPreset = (selectedPreset == .desktop5K) ? .desktop5K : .laptop16x10
         let dims = targetPreset.dimensions
         let frames = solarFrameCount.rawValue
         let combo = activeCombination

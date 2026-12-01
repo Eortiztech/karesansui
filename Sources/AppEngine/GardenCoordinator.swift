@@ -4,25 +4,22 @@ import CoreC
 import Foundation
 import ShaderTypes
 
-/// Errors surfaced by high-level wallpaper assignment or calm audio WAV export.
+/// Errors surfaced by high-level wallpaper export or desktop assignment.
 public enum GardenCoordinatorError: Error, Sendable, CustomStringConvertible {
     case metalUnavailable(String)
-    case wavRenderFailed
     case screenUnavailable
 
     public var description: String {
         switch self {
         case .metalUnavailable(let reason):
             return "Metal export unavailable: \(reason)"
-        case .wavRenderFailed:
-            return "Failed to synthesize seamless ambient WAV loop."
         case .screenUnavailable:
             return "No active macOS screen available for desktop wallpaper assignment."
         }
     }
 }
 
-/// Swift 6 actor isolating GPU exports, batch rendering, WAV loop generation, and scene digests.
+/// Swift 6 actor isolating GPU exports, batch rendering, Solar Dynamic .heic, and scene digests.
 public actor GardenCoordinator {
     private var cachedPipeline: MetalPipeline?
     private var didAttemptPipelineInit: Bool = false
@@ -83,8 +80,6 @@ public actor GardenCoordinator {
         try activePipeline.exportLossless16BitPNG(uniforms: uniforms, to: destinationURL)
     }
 
-    /// Exports the matched 3-screen set (5120×2880 Desktop 5K, 2560×1600 Laptop 16:10, 1206×2622 Mobile Portrait)
-    /// into `directoryURL` as lossless 16-bit PNGs.
     public func exportMatchedThreeScreenSet(
         config: GardenConfig,
         into directoryURL: URL
@@ -111,8 +106,6 @@ public actor GardenCoordinator {
         return writtenURLs
     }
 
-    /// Exports a native macOS Solar Dynamic `.heic` wallpaper embedding the `apple_desktop:solar`
-    /// XMP binary PropertyList (`si` solar angles + `ap` Light/Dark mode indices).
     public func exportSolarDynamicHEIC(
         config: GardenConfig,
         frameCount: Int,
@@ -138,8 +131,6 @@ public actor GardenCoordinator {
         )
     }
 
-    /// Exports a numbered folder of matched Mobile Portrait (`1206×2622`) 16-bit PNG solar keyframes
-    /// (`01_Night.png` ... `16_Night.png`) for time-of-day mobile lock-screen automations.
     public func exportMobileSolarFrameSet(
         config: GardenConfig,
         frameCount: Int,
@@ -172,7 +163,16 @@ public actor GardenCoordinator {
     }
 
     public func applyAsDesktopWallpaper(config: GardenConfig) async throws -> URL {
-        let dims = WallpaperPreset.desktop5K.dimensions
+        let screenDims: (width: Int, height: Int) = await MainActor.run {
+            guard let mainScreen = NSScreen.main else {
+                return WallpaperPreset.laptop16x10.dimensions
+            }
+            let scale = mainScreen.backingScaleFactor
+            let wPx = max(1_280, Int((mainScreen.frame.width * scale).rounded()))
+            let hPx = max(800, Int((mainScreen.frame.height * scale).rounded()))
+            return (wPx, hPx)
+        }
+
         let picturesDir = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Pictures", isDirectory: true)
             .appendingPathComponent("Karesansui", isDirectory: true)
@@ -180,12 +180,12 @@ public actor GardenCoordinator {
 
         let hexSeed = String(config.geologySeed, radix: 16, uppercase: true)
         let fileURL = picturesDir.appendingPathComponent(
-            "Karesansui_Biome\(config.geologyBiome.rawValue)_\(hexSeed).png"
+            "Karesansui_Surface\(config.geologyBiome.rawValue)_\(hexSeed).png"
         )
         try exportWallpaperPNG(
             config: config,
-            width: dims.width,
-            height: dims.height,
+            width: screenDims.width,
+            height: screenDims.height,
             samples: 4,
             to: fileURL
         )
@@ -200,49 +200,5 @@ public actor GardenCoordinator {
             }
         }
         return fileURL
-    }
-
-    public func exportAmbientWAV(
-        config: GardenConfig,
-        durationSeconds: UInt32 = 45,
-        sampleRate: UInt32 = 48_000,
-        to destinationURL: URL
-    ) throws {
-        let byteCount = ks_audio_export_wav_size(sampleRate, durationSeconds)
-        guard byteCount > 44 else {
-            throw GardenCoordinatorError.wavRenderFailed
-        }
-
-        let arenaBytes = Int(KS_AUDIO_ARENA_BYTES)
-        let rawArena = UnsafeMutableRawPointer.allocate(byteCount: arenaBytes, alignment: 16)
-        rawArena.initializeMemory(as: UInt8.self, repeating: 0, count: arenaBytes)
-        defer {
-            rawArena.deallocate()
-        }
-        let typedArena = rawArena.assumingMemoryBound(to: ks_audio_arena_t.self)
-
-        var wavBytes = [UInt8](repeating: 0, count: byteCount)
-        let written = wavBytes.withUnsafeMutableBufferPointer { buf -> Int in
-            guard let base = buf.baseAddress else {
-                return 0
-            }
-            return ks_audio_render_wav(
-                typedArena,
-                config.seed,
-                config.theme.rawValue,
-                sampleRate,
-                durationSeconds,
-                base,
-                buf.count
-            )
-        }
-
-        guard written == byteCount else {
-            throw GardenCoordinatorError.wavRenderFailed
-        }
-
-        let parent = destinationURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-        try Data(wavBytes).write(to: destinationURL, options: .atomic)
     }
 }

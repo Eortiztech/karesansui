@@ -28,7 +28,7 @@ public enum MetalPipelineError: Error, Sendable, Equatable, CustomStringConverti
         case .pipelineCreationFailed(let msg):
             return "Metal render pipeline creation failed: \(msg)"
         case .textureAllocationFailed(let width, let height):
-            return "Failed to allocate \(width)x\(height) RGBA16Float shared texture."
+            return "Failed to allocate \(width)x\(height) shared Metal texture."
         case .commandBufferFailed(let msg):
             return "GPU command buffer execution failed: \(msg)"
         case .pngEncodingFailed(let msg):
@@ -45,9 +45,7 @@ private struct TileRenderSpec {
     let clearFirst: Bool
 }
 
-/// Startup-cached Metal render pipelines for real-time MTKView preview and tiled 16-bit PNG export.
-/// Thread-safety invariant: `MTLDevice`, `MTLCommandQueue`, and immutable `MTLRenderPipelineState`
-/// are thread-safe per Apple's Metal specification; `@unchecked Sendable` bridges Xcode 16 SDKs.
+/// Startup-cached Metal render pipelines tuned for Apple Silicon M1+ 16 GB unified memory.
 public struct MetalPipeline: @unchecked Sendable {
     public let device: any MTLDevice
     public let commandQueue: any MTLCommandQueue
@@ -119,40 +117,65 @@ public struct MetalPipeline: @unchecked Sendable {
         commandBuffer.commit()
     }
 
+    /// Low-memory 8-bit sRGB keyframe render for multi-frame Dynamic .heic sequences on 16 GB M1 systems.
+    public func renderCGImage8ForHEIC(uniforms: KSSceneUniforms) throws -> CGImage {
+        let width = max(16, Int(uniforms.resolution.x.rounded()))
+        let height = max(16, Int(uniforms.resolution.y.rounded()))
+        let texture = try renderTilesToSharedTexture(
+            uniforms: uniforms,
+            width: width,
+            height: height,
+            pixelFormat: .bgra8Unorm,
+            pipeline: previewPipeline
+        )
+        return try LosslessPNG16Writer.makeCGImage8FromBGRA(texture: texture, width: width, height: height)
+    }
+
+    /// Lossless 16-bit per channel render using 64-row streaming strip conversion (saves >160 MB RAM at 5K/6K).
     public func renderCGImage16(uniforms: KSSceneUniforms) throws -> CGImage {
         let width = max(16, Int(uniforms.resolution.x.rounded()))
         let height = max(16, Int(uniforms.resolution.y.rounded()))
-        let texture = try renderTilesToSharedTexture(uniforms: uniforms, width: width, height: height)
-        let rgba16 = LosslessPNG16Writer.extractRGBA16(from: texture, width: width, height: height)
+        let texture = try renderTilesToSharedTexture(
+            uniforms: uniforms,
+            width: width,
+            height: height,
+            pixelFormat: .rgba16Float,
+            pipeline: exportPipeline
+        )
+        let rgba16 = LosslessPNG16Writer.extractRGBA16Streaming(from: texture, width: width, height: height)
         return try LosslessPNG16Writer.makeCGImage16(rgba16: rgba16, width: width, height: height)
     }
 
     public func exportLossless16BitPNG(uniforms: KSSceneUniforms, to outputURL: URL) throws {
-        let cgImage = try renderCGImage16(uniforms: uniforms)
-        let parentDir = outputURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: parentDir, withIntermediateDirectories: true)
-        try LosslessPNG16Writer.writePNG(cgImage: cgImage, to: outputURL)
+        try autoreleasepool {
+            let cgImage = try renderCGImage16(uniforms: uniforms)
+            let parentDir = outputURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: parentDir, withIntermediateDirectories: true)
+            try LosslessPNG16Writer.writePNG(cgImage: cgImage, to: outputURL)
+        }
     }
 
     private func renderTilesToSharedTexture(
         uniforms: KSSceneUniforms,
         width: Int,
-        height: Int
+        height: Int,
+        pixelFormat: MTLPixelFormat,
+        pipeline: any MTLRenderPipelineState
     ) throws -> any MTLTexture {
         let texDesc = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .rgba16Float,
+            pixelFormat: pixelFormat,
             width: width,
             height: height,
             mipmapped: false
         )
-        texDesc.usage = [.renderTarget, .shaderRead]
+        texDesc.usage = [.renderTarget]
         texDesc.storageMode = .shared
 
         guard let texture = device.makeTexture(descriptor: texDesc) else {
             throw MetalPipelineError.textureAllocationFailed(width, height)
         }
 
-        let tileCount = (width * height) >= 8_000_000 ? 8 : 4
+        let tileCount = (width * height) >= 6_000_000 ? 8 : 4
         let rowsPerTile = (height + tileCount - 1) / tileCount
 
         for tileIdx in 0..<tileCount {
@@ -165,7 +188,7 @@ public struct MetalPipeline: @unchecked Sendable {
                 tileHeight: min(rowsPerTile, height - yStart),
                 clearFirst: tileIdx == 0
             )
-            try encodeSingleExportTile(uniforms: uniforms, into: texture, spec: spec)
+            try encodeSingleExportTile(uniforms: uniforms, into: texture, pipeline: pipeline, spec: spec)
         }
         return texture
     }
@@ -173,6 +196,7 @@ public struct MetalPipeline: @unchecked Sendable {
     private func encodeSingleExportTile(
         uniforms: KSSceneUniforms,
         into texture: any MTLTexture,
+        pipeline: any MTLRenderPipelineState,
         spec: TileRenderSpec
     ) throws {
         let passDesc = MTLRenderPassDescriptor()
@@ -189,7 +213,7 @@ public struct MetalPipeline: @unchecked Sendable {
         }
 
         var localUniforms = uniforms
-        encoder.setRenderPipelineState(exportPipeline)
+        encoder.setRenderPipelineState(pipeline)
         encoder.setViewport(MTLViewport(
             originX: 0,
             originY: 0,
@@ -217,9 +241,6 @@ public struct MetalPipeline: @unchecked Sendable {
         }
     }
 
-    /// Crash-proof embedded Metal shader compilation:
-    /// Compiles directly from `EmbeddedShaderSource.metalSource` via `device.makeLibrary(source:options: nil)`
-    /// inside a `do/catch` block so missing `.metallib` or SwiftPM `Bundle.module` paths can never crash.
     private static func loadShaderLibrarySafely(device: any MTLDevice) throws -> any MTLLibrary {
         do {
             return try device.makeLibrary(source: EmbeddedShaderSource.metalSource, options: nil)
@@ -231,27 +252,36 @@ public struct MetalPipeline: @unchecked Sendable {
 }
 
 private enum LosslessPNG16Writer {
-    static func extractRGBA16(from texture: any MTLTexture, width: Int, height: Int) -> [UInt16] {
-        let channelCount = width * height * 4
-        var halfBuffer = [UInt16](repeating: 0, count: channelCount)
-        halfBuffer.withUnsafeMutableBytes { rawPtr in
-            guard let baseAddress = rawPtr.baseAddress else { return }
-            texture.getBytes(
-                baseAddress,
-                bytesPerRow: width * 8,
-                from: MTLRegionMake2D(0, 0, width, height),
-                mipmapLevel: 0
-            )
-        }
+    static func extractRGBA16Streaming(from texture: any MTLTexture, width: Int, height: Int) -> Data {
+        let totalUInt16s = width * height * 4
+        var outData = Data(count: totalUInt16s * MemoryLayout<UInt16>.size)
+        let stripRows = 64
+        var stripHalf = [UInt16](repeating: 0, count: width * stripRows * 4)
 
-        var rgba16 = [UInt16](repeating: 65_535, count: channelCount)
-        for idx in stride(from: 0, to: channelCount, by: 4) {
-            rgba16[idx] = halfBitsToUInt16(halfBuffer[idx])
-            rgba16[idx + 1] = halfBitsToUInt16(halfBuffer[idx + 1])
-            rgba16[idx + 2] = halfBitsToUInt16(halfBuffer[idx + 2])
-            rgba16[idx + 3] = 65_535
+        outData.withUnsafeMutableBytes { outRaw in
+            guard let outBase = outRaw.bindMemory(to: UInt16.self).baseAddress else { return }
+            for rowStart in stride(from: 0, to: height, by: stripRows) {
+                let rowsNow = min(stripRows, height - rowStart)
+                let countNow = width * rowsNow * 4
+                stripHalf.withUnsafeMutableBytes { stripRaw in
+                    guard let stripPtr = stripRaw.baseAddress else { return }
+                    texture.getBytes(
+                        stripPtr,
+                        bytesPerRow: width * 8,
+                        from: MTLRegionMake2D(0, rowStart, width, rowsNow),
+                        mipmapLevel: 0
+                    )
+                }
+                let dstOffset = rowStart * width * 4
+                for idx in stride(from: 0, to: countNow, by: 4) {
+                    outBase[dstOffset + idx] = halfBitsToUInt16(stripHalf[idx])
+                    outBase[dstOffset + idx + 1] = halfBitsToUInt16(stripHalf[idx + 1])
+                    outBase[dstOffset + idx + 2] = halfBitsToUInt16(stripHalf[idx + 2])
+                    outBase[dstOffset + idx + 3] = 65_535
+                }
+            }
         }
-        return rgba16
+        return outData
     }
 
     @inline(__always)
@@ -266,13 +296,49 @@ private enum LosslessPNG16Writer {
         return UInt16(val * 65_535.0 + 0.5)
     }
 
-    static func makeCGImage16(rgba16: [UInt16], width: Int, height: Int) throws -> CGImage {
+    static func makeCGImage8FromBGRA(texture: any MTLTexture, width: Int, height: Int) throws -> CGImage {
+        let bytesPerRow = width * 4
+        var bgraData = Data(count: bytesPerRow * height)
+        bgraData.withUnsafeMutableBytes { rawPtr in
+            guard let base = rawPtr.baseAddress else { return }
+            texture.getBytes(
+                base,
+                bytesPerRow: bytesPerRow,
+                from: MTLRegionMake2D(0, 0, width, height),
+                mipmapLevel: 0
+            )
+        }
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let provider = CGDataProvider(data: bgraData as CFData) else {
+            throw MetalPipelineError.pngEncodingFailed("sRGB provider creation failed.")
+        }
+        let bitmapInfo = CGBitmapInfo(
+            rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
+        )
+        guard let cgImage = CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: bytesPerRow,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo,
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ) else {
+            throw MetalPipelineError.pngEncodingFailed("8-bit CGImage creation failed.")
+        }
+        return cgImage
+    }
+
+    static func makeCGImage16(rgba16: Data, width: Int, height: Int) throws -> CGImage {
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else {
             throw MetalPipelineError.pngEncodingFailed("sRGB color space unavailable.")
         }
         let bytesPerRow = width * 4 * MemoryLayout<UInt16>.size
-        let data = rgba16.withUnsafeBytes { Data($0) }
-        guard let provider = CGDataProvider(data: data as CFData) else {
+        guard let provider = CGDataProvider(data: rgba16 as CFData) else {
             throw MetalPipelineError.pngEncodingFailed("CGDataProvider creation failed.")
         }
 

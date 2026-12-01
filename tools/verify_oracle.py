@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Deterministic Ground-Truth & Zero-Trademark Clean-Room Oracle for Karesansui v1.8."""
+"""Deterministic Ground-Truth & Zero-Trademark Clean-Room Oracle for Karesansui v2.0."""
 
 from __future__ import annotations
 
 import ctypes
-import math
 import pathlib
 import re
-import struct
 import subprocess
 import sys
 import tempfile
@@ -16,9 +14,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 FORBIDDEN_EXTS = {".js", ".ts", ".jsx", ".tsx", ".xcodeproj", ".xcworkspace"}
 FORBIDDEN_FILES = {"package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"}
-ARENA_BYTES = 786432
 
-# Enforced clean-room ban on third-party artist, album, publisher, synth, & device trademarks
 BANNED_TRADEMARK_REGEXES = [
     r"\beno\b",
     r"music\s+for\s+airports",
@@ -74,7 +70,7 @@ class KSSceneUniforms(ctypes.Structure):
         ("solar_altitude", ctypes.c_float),
         ("solar_azimuth", ctypes.c_float),
         ("solar_warmth", ctypes.c_float),
-        ("note_pulse", ctypes.c_float),
+        ("color_separation", ctypes.c_float),
         ("pattern_blend", ctypes.c_float),
     ]
 
@@ -99,6 +95,7 @@ class KSGardenConfig(ctypes.Structure):
         ("flute_terrain_blend", ctypes.c_float),
         ("strata_angle_degrees", ctypes.c_float),
         ("elevation_contrast", ctypes.c_float),
+        ("color_separation", ctypes.c_float),
         ("color1_r", ctypes.c_float),
         ("color1_g", ctypes.c_float),
         ("color1_b", ctypes.c_float),
@@ -111,13 +108,11 @@ class KSGardenConfig(ctypes.Structure):
         ("color4_r", ctypes.c_float),
         ("color4_g", ctypes.c_float),
         ("color4_b", ctypes.c_float),
-        ("theme_id", ctypes.c_uint32),
         ("samples", ctypes.c_uint32),
         ("solar_enabled", ctypes.c_uint32),
         ("solar_altitude", ctypes.c_float),
         ("solar_azimuth", ctypes.c_float),
         ("solar_warmth", ctypes.c_float),
-        ("note_pulse", ctypes.c_float),
     ]
 
 
@@ -231,46 +226,6 @@ def check_core_c_parity() -> None:
         lib.ks_hash_scene_uniforms.argtypes = [ctypes.POINTER(KSSceneUniforms)]
         lib.ks_hash_scene_uniforms.restype = ctypes.c_uint64
 
-        lib.ks_audio_init.argtypes = [ctypes.c_void_p, ctypes.c_float]
-        lib.ks_audio_init.restype = ctypes.c_void_p
-
-        lib.ks_audio_set_solar_and_harmony.argtypes = [
-            ctypes.c_void_p,
-            ctypes.c_bool,
-            ctypes.c_float,
-            ctypes.c_float,
-            ctypes.c_uint32,
-        ]
-        lib.ks_audio_set_solar_and_harmony.restype = None
-
-        lib.ks_audio_set_loop_density.argtypes = [ctypes.c_void_p, ctypes.c_float]
-        lib.ks_audio_set_loop_density.restype = None
-
-        lib.ks_audio_get_visual_pulse.argtypes = [ctypes.c_void_p]
-        lib.ks_audio_get_visual_pulse.restype = ctypes.c_float
-
-        lib.ks_audio_process.argtypes = [
-            ctypes.c_void_p,
-            ctypes.POINTER(ctypes.c_float),
-            ctypes.POINTER(ctypes.c_float),
-            ctypes.c_uint32,
-        ]
-        lib.ks_audio_process.restype = None
-
-        lib.ks_audio_export_wav_size.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
-        lib.ks_audio_export_wav_size.restype = ctypes.c_size_t
-
-        lib.ks_audio_render_wav.argtypes = [
-            ctypes.c_void_p,
-            ctypes.c_uint64,
-            ctypes.c_uint32,
-            ctypes.c_uint32,
-            ctypes.c_uint32,
-            ctypes.POINTER(ctypes.c_uint8),
-            ctypes.c_size_t,
-        ]
-        lib.ks_audio_render_wav.restype = ctypes.c_size_t
-
         alt_noon = ctypes.c_float()
         az_noon = ctypes.c_float()
         lib.ks_compute_solar_angles(32.78, 12.0, ctypes.byref(alt_noon), ctypes.byref(az_noon))
@@ -278,50 +233,49 @@ def check_core_c_parity() -> None:
         assert abs(az_noon.value - 180.0) < 1.0
 
         pattern_digests = set()
-        biome_digests = set()
+        surface_digests = set()
 
-        for idx in range(6):
+        for pat in range(6):
             cfg = KSGardenConfig(
                 seed=0x20261129,
                 geology_seed=0x20267788,
-                optical_pattern=idx,
-                geology_biome=0,
+                optical_pattern=pat,
+                geology_biome=6,
                 active_color_count=4,
                 flute_density=1.0,
                 flute_depth=1.0,
                 refraction_strength=1.0,
-                specular_intensity=0.95,
+                specular_intensity=0.90,
                 rotation_degrees=0.0,
-                pattern_blend=0.35,
-                terrain_scale=1.25,
-                domain_warp=0.95,
-                strata_terracing=0.48,
-                erosion_smoothness=0.28,
-                flute_terrain_blend=0.82,
+                pattern_blend=0.30,
+                terrain_scale=1.0,
+                domain_warp=0.25,
+                strata_terracing=0.20,
+                erosion_smoothness=0.50,
+                flute_terrain_blend=0.75,
                 strata_angle_degrees=-18.0,
-                elevation_contrast=1.32,
-                color1_r=0.15,
-                color1_g=0.24,
-                color1_b=0.18,
-                color2_r=0.26,
-                color2_g=0.47,
-                color2_b=0.26,
-                color3_r=0.76,
-                color3_g=0.77,
-                color3_b=0.58,
-                color4_r=0.31,
-                color4_g=0.07,
-                color4_b=0.27,
-                theme_id=0,
+                elevation_contrast=1.20,
+                color_separation=0.88,
+                color1_r=0.85,
+                color1_g=0.40,
+                color1_b=0.16,
+                color2_r=0.00,
+                color2_g=0.58,
+                color2_b=0.65,
+                color3_r=0.95,
+                color3_g=0.85,
+                color3_b=0.55,
+                color4_r=0.12,
+                color4_g=0.18,
+                color4_b=0.24,
                 samples=4,
                 solar_enabled=1,
                 solar_altitude=alt_noon.value,
                 solar_azimuth=az_noon.value,
                 solar_warmth=0.65,
-                note_pulse=0.0,
             )
             uniforms = KSSceneUniforms()
-            lib.ks_generate_scene(ctypes.byref(cfg), 5120.0, 2880.0, ctypes.byref(uniforms))
+            lib.ks_generate_scene(ctypes.byref(cfg), 2560.0, 1600.0, ctypes.byref(uniforms))
 
             raw_bytes = ctypes.string_at(ctypes.byref(uniforms), ctypes.sizeof(KSSceneUniforms))
             py_digest = fnv1a_64_py(raw_bytes)
@@ -329,60 +283,17 @@ def check_core_c_parity() -> None:
             assert py_digest == c_digest
             pattern_digests.add(c_digest)
 
-            cfg.geology_biome = idx
-            lib.ks_generate_scene(ctypes.byref(cfg), 5120.0, 2880.0, ctypes.byref(uniforms))
-            biome_digests.add(int(lib.ks_hash_scene_uniforms(ctypes.byref(uniforms))))
+        for surface_id in range(9):
+            cfg.geology_biome = surface_id
+            uniforms = KSSceneUniforms()
+            lib.ks_generate_scene(ctypes.byref(cfg), 2560.0, 1600.0, ctypes.byref(uniforms))
+            surface_digests.add(int(lib.ks_hash_scene_uniforms(ctypes.byref(uniforms))))
 
         assert len(pattern_digests) == 6
-        assert len(biome_digests) == 6
-
-        arena = (ctypes.c_uint8 * ARENA_BYTES)()
-        eng = lib.ks_audio_init(ctypes.cast(arena, ctypes.c_void_p), 48000.0)
-        assert eng is not None and eng != 0
-        lib.ks_audio_set_loop_density(eng, 0.90)
-        lib.ks_audio_set_solar_and_harmony(eng, True, 12.0, alt_noon.value, 4)
-
-        warmup_frames = 72000
-        warm_l = (ctypes.c_float * warmup_frames)()
-        warm_r = (ctypes.c_float * warmup_frames)()
-        lib.ks_audio_process(eng, warm_l, warm_r, warmup_frames)
-        pulse_val = float(lib.ks_audio_get_visual_pulse(eng))
-        assert 0.0 <= pulse_val <= 1.0
-
-        frames = 48000
-        left = (ctypes.c_float * frames)()
-        right = (ctypes.c_float * frames)()
-        lib.ks_audio_process(eng, left, right, frames)
-
-        sum_sq = 0.0
-        peak = 0.0
-        for i in range(frames):
-            lv = float(left[i])
-            rv = float(right[i])
-            assert math.isfinite(lv) and math.isfinite(rv)
-            peak = max(peak, abs(lv), abs(rv))
-            sum_sq += lv * lv + rv * rv
-
-        rms = math.sqrt(sum_sq / (frames * 2))
-        rms_db = 20.0 * math.log10(max(rms, 1e-12))
-        assert -44.0 <= rms_db <= -4.0, f"Unexpected 7-loop tape RMS: {rms_db:.2f} dBFS"
-        assert peak <= 1.0
-
-        wav_len = int(lib.ks_audio_export_wav_size(24000, 2))
-        wav_buf = (ctypes.c_uint8 * wav_len)()
-        written = int(
-            lib.ks_audio_render_wav(
-                ctypes.cast(arena, ctypes.c_void_p), 0x20261129, 0, 24000, 2, wav_buf, wav_len
-            )
-        )
-        assert written == wav_len
-        header = bytes(wav_buf[:44])
-        riff, chunk_sz, wave, fmt, fmt_sz, audio_fmt, chans, sr = struct.unpack("<4sI4s4sIHHI", header[:28])
-        assert riff == b"RIFF" and wave == b"WAVE" and fmt == b"fmt "
-        assert chunk_sz == wav_len - 8 and fmt_sz == 16 and audio_fmt == 1 and chans == 2 and sr == 24000
+        assert len(surface_digests) == 9
         print(
-            f"[Oracle] PASS: struct=176B patterns=6 biomes=6 tape_loops=7 voices=8 "
-            f"rms={rms_db:.1f}dBFS pulse={pulse_val:.2f} wav={wav_len}B zero_trademarks=OK"
+            "[Oracle] PASS: struct=176B patterns=6 surfaces=9(6_nature+3_modern) "
+            "m1_target=macOS14+ zero_trademarks=OK"
         )
 
 

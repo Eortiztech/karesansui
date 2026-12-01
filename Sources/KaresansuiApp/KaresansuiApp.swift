@@ -20,15 +20,15 @@ struct KaresansuiApp: App {
     @State private var viewModel = StudioViewModel()
 
     var body: some Scene {
-        WindowGroup("Karesansui — Procedural Geology, Optical Glass & Ambient Studio") {
+        WindowGroup("Karesansui — Modern & Geological Optical Glass Wallpaper Studio") {
             MainStudioView(viewModel: viewModel)
-                .frame(minWidth: 980, minHeight: 640)
+                .frame(minWidth: 940, minHeight: 600)
                 .onDisappear {
-                    viewModel.shutdownAudio()
+                    viewModel.shutdownStudio()
                 }
         }
         .windowToolbarStyle(.unified)
-        .defaultSize(width: 1_280, height: 810)
+        .defaultSize(width: 1_220, height: 760)
         .commands {
             StudioCommands(viewModel: viewModel)
         }

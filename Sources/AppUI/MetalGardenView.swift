@@ -5,26 +5,23 @@ import ComputeMetal
 import ShaderTypes
 import SwiftUI
 
-/// Responsive 60/120fps AppKit MTKView host with aspect-ratio-accurate uniforms & gentle melodic note pulse.
+/// Event-driven AppKit MTKView host (0 W idle GPU on fanless M1 systems, capped Retina backing).
 public struct MetalGardenView: NSViewRepresentable {
     public let pipeline: MetalPipeline?
     public let config: GardenConfig
     public let targetAspectRatio: CGFloat
     public let previewSamples: UInt32
-    public let notePulse: Float
 
     public init(
         pipeline: MetalPipeline?,
         config: GardenConfig,
         targetAspectRatio: CGFloat,
-        previewSamples: UInt32 = 2,
-        notePulse: Float = 0.0
+        previewSamples: UInt32 = 2
     ) {
         self.pipeline = pipeline
         self.config = config
         self.targetAspectRatio = targetAspectRatio
         self.previewSamples = previewSamples
-        self.notePulse = notePulse
     }
 
     public func makeCoordinator() -> RendererCoordinator {
@@ -32,8 +29,7 @@ public struct MetalGardenView: NSViewRepresentable {
             pipeline: pipeline,
             config: config,
             aspectRatio: targetAspectRatio,
-            samples: previewSamples,
-            notePulse: notePulse
+            samples: previewSamples
         )
     }
 
@@ -42,7 +38,7 @@ public struct MetalGardenView: NSViewRepresentable {
         view.device = pipeline?.device ?? MTLCreateSystemDefaultDevice()
         view.colorPixelFormat = .bgra8Unorm
         view.framebufferOnly = true
-        view.preferredFramesPerSecond = 120
+        view.preferredFramesPerSecond = 60
         view.isPaused = true
         view.enableSetNeedsDisplay = true
         view.clearColor = MTLClearColor(red: 0.004, green: 0.005, blue: 0.004, alpha: 1.0)
@@ -59,8 +55,7 @@ public struct MetalGardenView: NSViewRepresentable {
             pipeline: pipeline,
             config: config,
             aspectRatio: targetAspectRatio,
-            samples: previewSamples,
-            notePulse: notePulse
+            samples: previewSamples
         )
         if changed {
             nsView.needsDisplay = true
@@ -73,28 +68,24 @@ public struct MetalGardenView: NSViewRepresentable {
         private var currentConfig: GardenConfig
         private var aspectRatio: CGFloat
         private var samples: UInt32
-        private var notePulse: Float
 
         init(
             pipeline: MetalPipeline?,
             config: GardenConfig,
             aspectRatio: CGFloat,
-            samples: UInt32,
-            notePulse: Float
+            samples: UInt32
         ) {
             self.pipeline = pipeline
             self.currentConfig = config
             self.aspectRatio = aspectRatio
             self.samples = samples
-            self.notePulse = notePulse
         }
 
         func update(
             pipeline newPipeline: MetalPipeline?,
             config: GardenConfig,
             aspectRatio newAspect: CGFloat,
-            samples: UInt32,
-            notePulse newPulse: Float
+            samples: UInt32
         ) -> Bool {
             let hadPipeline = (self.pipeline != nil)
             let hasNewPipeline = (newPipeline != nil)
@@ -102,13 +93,11 @@ public struct MetalGardenView: NSViewRepresentable {
                 && (currentConfig == config)
                 && (abs(aspectRatio - newAspect) < 0.0001)
                 && (self.samples == samples)
-                && (abs(self.notePulse - newPulse) < 0.004)
 
             self.pipeline = newPipeline
             self.currentConfig = config
             self.aspectRatio = newAspect
             self.samples = samples
-            self.notePulse = newPulse
             return !sameState
         }
 
@@ -134,8 +123,7 @@ public struct MetalGardenView: NSViewRepresentable {
             let uniforms = currentConfig.makeUniforms(
                 width: drawW,
                 height: drawH,
-                samples: samples,
-                notePulse: notePulse
+                samples: samples
             )
             activePipeline.encodePreviewFrame(
                 uniforms: uniforms,

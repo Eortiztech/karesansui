@@ -147,21 +147,6 @@ public struct HarmonyCombination: Identifiable, Equatable, Sendable, Codable {
         }
     }
 
-    /// Pairs the palette's dominant chromatic warmth with a complementary ambient modal scale.
-    public var recommendedTheme: LightingTheme {
-        let dom = shaderSlots.color1
-        if dom.red > dom.blue + 0.12 {
-            return .bambooGold
-        }
-        if dom.green > dom.red && dom.green >= dom.blue {
-            return .kyotoMoss
-        }
-        if dom.blue > dom.red + 0.08 {
-            return .moonlitSlate
-        }
-        return .morningMist
-    }
-
     public func matchesSearch(_ rawQuery: String) -> Bool {
         let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if query.isEmpty { return true }

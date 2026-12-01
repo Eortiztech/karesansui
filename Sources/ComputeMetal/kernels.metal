@@ -9,24 +9,24 @@ struct VertexOut {
 };
 
 struct HarmonyPalette {
-    float3 dominantBase;   /* 65-75% atmospheric glass & plateau midtone */
-    float3 refractedWave;  /* 20-30% secondary refracted stratum & caustic */
-    float3 specularAccent; /* 5-10% restrained ridge & terrace glint */
-    float3 shadowTint;     /* subtle abyssal trough & fissure undertone */
+    float3 zonePrimary;    /* Primary pigment zone (color1)            */
+    float3 zoneSecondary;  /* Secondary pigment zone (color2)          */
+    float3 zoneAccent;     /* Crest / highlight pigment zone (color3)  */
+    float3 zoneShelf;      /* Deep recessed shelf pigment zone (color4)*/
 };
 
 struct GeologySample {
-    float elevation;       /* Normalized [0..1] sculpted topographic height */
-    float basinMask;       /* 1.0 inside deep negative-space shadow channels (Ma) */
-    float ridgeRim;        /* Contour ledge / crest rim accent mask */
-    float strataTone;      /* Secondary geological band / crystalline facet tone */
+    float elevation;       /* Normalized [0..1] sculpted or architectural height */
+    float basinMask;       /* 1.0 inside deep negative-space shadow channels (Ma)*/
+    float ridgeRim;        /* Contour ledge / prism seam accent mask             */
+    float strataTone;      /* Secondary band / facet coordinate [0..1]           */
 };
 
 struct GlassSample {
-    float height;          /* Combined geological + bent optical flute height */
-    float fluteArch;       /* Primary optical rib arch [0..1] */
-    float flutePhase;      /* Continuous optical phase for caustic dispersion */
-    float secondaryArch;   /* Secondary cross-reed / moire / bevel modulation */
+    float height;          /* Combined surface + bent optical flute height       */
+    float fluteArch;       /* Primary optical rib arch [0..1]                    */
+    float flutePhase;      /* Continuous optical phase for dispersion            */
+    float secondaryArch;   /* Secondary cross-reed / moire / bevel modulation    */
     GeologySample geo;
 };
 
@@ -36,7 +36,6 @@ struct SolarLightingState {
     float3 keyTint;
     float3 skyZenithTint;
     float  exposureScale;
-    float  absorptionRelief;
     float  shadowSoftness;
 };
 
@@ -135,7 +134,6 @@ static inline float ridgedMultifractal2(float2 pt, float smoothness) {
     return sum / max(norm, 1e-4f);
 }
 
-/* Voronoi F2 - F1 polygonal plate fracture distance (straight crystalline channels, zero rings) */
 static inline float2 voronoiPlates(float2 pt) {
     const float2 baseCell = floor(pt);
     const float2 local = fract(pt);
@@ -162,7 +160,6 @@ static inline float2 voronoiPlates(float2 pt) {
     return float2(edgeGap, cellTone);
 }
 
-/* Divergence-free 2D curl vector field from scalar stream potential psi */
 static inline float2 curlField2(float2 pt, float seed) {
     const float eps = 0.045f;
     const float2 base = pt + float2(seed * 0.37f, seed * 0.61f);
@@ -177,7 +174,7 @@ static inline float smoothTerrace(float hVal, float steps, float softness) {
     const float scaled = hVal * steps;
     const float base = floor(scaled);
     const float fr = fract(scaled);
-    const float edge = mix(0.08f, 0.46f, clamp(softness, 0.0f, 1.0f));
+    const float edge = mix(0.06f, 0.44f, clamp(softness, 0.0f, 1.0f));
     return (base + smoothstep(0.5f - edge, 0.5f + edge, fr)) / steps;
 }
 
@@ -188,7 +185,7 @@ static inline float smoothFluteArch(float phase) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Proportional Pigment Proportional Color Hierarchy & 24-Hour Solar Trajectory         */
+/* Pure Unmuddied Pigment Harmony & 24-Hour Solar Trajectory                  */
 /* -------------------------------------------------------------------------- */
 
 static inline HarmonyPalette resolveHarmonyPalette(constant KSSceneUniforms &uniforms) {
@@ -198,29 +195,29 @@ static inline HarmonyPalette resolveHarmonyPalette(constant KSSceneUniforms &uni
     const float3 c4 = max(uniforms.color4.xyz, float3(0.001f));
     const uint count = clamp(uniforms.active_color_count, 1u, 4u);
 
-    HarmonyPalette wp;
+    HarmonyPalette hp;
     if (count == 1u) {
-        wp.dominantBase   = c1;
-        wp.refractedWave  = mix(c1 * 1.26f, float3(0.84f), 0.12f);
-        wp.specularAccent = mix(c1, float3(1.0f), 0.54f);
-        wp.shadowTint     = c1 * 0.12f;
+        hp.zonePrimary   = c1;
+        hp.zoneSecondary = c1 * 1.18f;
+        hp.zoneAccent    = mix(c1, float3(1.0f), 0.45f);
+        hp.zoneShelf     = c1 * 0.35f;
     } else if (count == 2u) {
-        wp.dominantBase   = c1;
-        wp.refractedWave  = c2;
-        wp.specularAccent = mix(c2, float3(1.0f), 0.30f);
-        wp.shadowTint     = mix(c1, c2, 0.20f) * 0.14f;
+        hp.zonePrimary   = c1;
+        hp.zoneSecondary = c2;
+        hp.zoneAccent    = mix(c2, float3(1.0f), 0.25f);
+        hp.zoneShelf     = c1 * 0.42f;
     } else if (count == 3u) {
-        wp.dominantBase   = c1;
-        wp.refractedWave  = c2;
-        wp.specularAccent = c3;
-        wp.shadowTint     = mix(c1, c2, 0.24f) * 0.16f;
+        hp.zonePrimary   = c1;
+        hp.zoneSecondary = c2;
+        hp.zoneAccent    = c3;
+        hp.zoneShelf     = c1 * 0.45f;
     } else {
-        wp.dominantBase   = c1;
-        wp.refractedWave  = c2;
-        wp.specularAccent = c3;
-        wp.shadowTint     = c4 * 0.34f;
+        hp.zonePrimary   = c1;
+        hp.zoneSecondary = c2;
+        hp.zoneAccent    = c3;
+        hp.zoneShelf     = c4;
     }
-    return wp;
+    return hp;
 }
 
 static inline SolarLightingState evaluateSolarState(
@@ -228,16 +225,15 @@ static inline SolarLightingState evaluateSolarState(
     constant KSSceneUniforms &uniforms
 ) {
     SolarLightingState st;
-    const float3 accentGlint = mix(harmony.specularAccent, float3(1.0f), 0.26f);
+    const float3 accentGlint = mix(harmony.zoneAccent, float3(1.0f), 0.32f);
 
     if (uniforms.solar_enabled == 0u) {
-        st.keyDir           = normalize(float3(-0.62f, 0.58f, 0.53f));
-        st.rimDir           = normalize(float3( 0.70f, -0.44f, 0.56f));
-        st.keyTint          = accentGlint;
-        st.skyZenithTint    = mix(float3(0.012f, 0.014f, 0.018f), harmony.dominantBase * 0.10f, 0.58f);
-        st.exposureScale    = 1.28f;
-        st.absorptionRelief = 1.0f;
-        st.shadowSoftness   = 0.0f;
+        st.keyDir         = normalize(float3(-0.62f, 0.58f, 0.53f));
+        st.rimDir         = normalize(float3( 0.70f, -0.44f, 0.56f));
+        st.keyTint        = accentGlint;
+        st.skyZenithTint  = float3(0.018f, 0.020f, 0.024f);
+        st.exposureScale  = 1.12f;
+        st.shadowSoftness = 0.0f;
         return st;
     }
 
@@ -258,10 +254,10 @@ static inline SolarLightingState evaluateSolarState(
     st.keyDir = normalize(mix(moonVec, sunVec, dayWeight));
     st.rimDir = normalize(float3(-st.keyDir.x * 0.85f, -st.keyDir.y * 0.55f + 0.25f, 0.48f));
 
-    const float3 nightMoon   = float3(0.32f, 0.42f, 0.66f);
-    const float3 blueHour    = float3(0.38f, 0.52f, 0.88f);
-    const float3 goldenAmber = mix(float3(0.88f, 0.56f, 0.24f), float3(1.00f, 0.62f, 0.20f), warmth);
-    const float3 solarNoon   = mix(float3(0.94f, 0.97f, 0.95f), float3(1.00f, 0.92f, 0.78f), warmth * 0.35f);
+    const float3 nightMoon   = float3(0.42f, 0.52f, 0.76f);
+    const float3 blueHour    = float3(0.48f, 0.62f, 0.94f);
+    const float3 goldenAmber = mix(float3(0.92f, 0.64f, 0.32f), float3(1.00f, 0.68f, 0.28f), warmth);
+    const float3 solarNoon   = mix(float3(0.96f, 0.98f, 0.98f), float3(1.00f, 0.94f, 0.84f), warmth * 0.30f);
 
     const float tBlue   = smoothstep(-16.0f, -3.0f, altDeg);
     const float tGolden = smoothstep(-2.0f, 8.0f, altDeg);
@@ -270,37 +266,85 @@ static inline SolarLightingState evaluateSolarState(
     float3 solarColor = mix(nightMoon, blueHour, tBlue);
     solarColor = mix(solarColor, goldenAmber, tGolden);
     solarColor = mix(solarColor, solarNoon, tNoon);
-    st.keyTint = mix(accentGlint, solarColor, 0.62f);
+    st.keyTint = mix(accentGlint, solarColor, 0.55f);
 
-    const float3 nightSky = float3(0.002f, 0.004f, 0.008f);
-    const float3 duskSky  = float3(0.010f, 0.016f, 0.032f);
-    const float3 warmSky  = float3(0.032f, 0.021f, 0.012f);
-    const float3 noonSky  = mix(float3(0.022f, 0.030f, 0.030f), harmony.dominantBase * 0.14f, 0.52f);
+    const float3 nightSky = float3(0.003f, 0.005f, 0.010f);
+    const float3 duskSky  = float3(0.012f, 0.018f, 0.036f);
+    const float3 warmSky  = float3(0.032f, 0.022f, 0.014f);
+    const float3 noonSky  = float3(0.026f, 0.030f, 0.034f);
     float3 zenith = mix(nightSky, duskSky, tBlue);
     zenith = mix(zenith, warmSky, tGolden);
     zenith = mix(zenith, noonSky, tNoon);
     st.skyZenithTint = zenith;
 
-    st.exposureScale    = mix(0.48f, 1.48f, smoothstep(-18.0f, 48.0f, altDeg));
-    st.absorptionRelief = mix(1.20f, 0.78f, smoothstep(5.0f, 62.0f, altDeg));
-    st.shadowSoftness   = smoothstep(-4.0f, 4.0f, altDeg);
+    st.exposureScale  = mix(0.42f, 1.24f, smoothstep(-18.0f, 48.0f, altDeg));
+    st.shadowSoftness = smoothstep(-4.0f, 4.0f, altDeg);
     return st;
 }
 
 /* -------------------------------------------------------------------------- */
-/* Two-Pass Domain-Warped Geological Landscape Engine (6 Sculptural Biomes)   */
+/* 9 Surface Models: 6 Nature Landscapes (0..5) + 3 Modern Original (6..8)    */
 /* -------------------------------------------------------------------------- */
 
 static inline GeologySample getGeologicalHeight(float2 pt, constant KSSceneUniforms &uniforms) {
+    const uint biome = uniforms.geology_biome;
     const float erosion = clamp(uniforms.erosion_smoothness, 0.0f, 1.0f);
     const float warpAmt = uniforms.domain_warp;
     const float terraceAmt = clamp(uniforms.strata_terracing, 0.0f, 1.0f);
     const float gSeed = uniforms.geology_seed;
-
     const float2 oriented = rot2(uniforms.strata_angle_radians) * pt;
+
+    /* --- Modern Original Architectural Studio Modes (6..8): Zero Rock Noise --- */
+    if (biome >= (uint)KS_BIOME_MODERN_SPLIT_PRISM) {
+        GeologySample ms;
+        const float phaseShift = sin(gSeed * 0.17f) * 0.22f;
+
+        if (biome == (uint)KS_BIOME_MODERN_SPLIT_PRISM) {
+            /* 6: Modern Split Prism — crisp angled geometric color-block planes */
+            const float wave = warpAmt * 0.14f * sin(oriented.y * 1.85f * uniforms.terrain_scale + gSeed * 0.13f);
+            float sweep = clamp(oriented.x * 0.44f * uniforms.terrain_scale + oriented.y * 0.16f + 0.52f + phaseShift + wave, 0.0f, 1.0f);
+            if (terraceAmt > 0.02f) {
+                sweep = mix(sweep, smoothTerrace(sweep, 4.0f, 0.14f + 0.45f * erosion), terraceAmt * 0.85f);
+            }
+            const float seamA = exp(-pow((sweep - 0.36f) * 18.0f, 2.0f));
+            const float seamB = exp(-pow((sweep - 0.70f) * 18.0f, 2.0f));
+            ms.elevation  = sweep;
+            ms.basinMask  = 0.0f;
+            ms.ridgeRim   = clamp(seamA + seamB, 0.0f, 1.0f) * 0.75f;
+            ms.strataTone = clamp(0.5f + 0.5f * cos(oriented.y * 2.4f + phaseShift), 0.0f, 1.0f);
+            return ms;
+        }
+
+        if (biome == (uint)KS_BIOME_MODERN_MONOLITH) {
+            /* 7: Modern Monolith Glass — sleek architectural vertical/angled glass panels */
+            const float panelCoord = (oriented.x * 0.62f + phaseShift) * uniforms.terrain_scale;
+            const float archSweep = clamp(0.50f + 0.46f * tanh(panelCoord * (0.95f + 0.45f * uniforms.elevation_contrast)), 0.0f, 1.0f);
+            const float subtleBand = 0.5f + 0.5f * sin(panelCoord * 3.14159265f + warpAmt * 0.35f * sin(oriented.y * 1.4f));
+            ms.elevation  = mix(archSweep, subtleBand, 0.28f * terraceAmt);
+            ms.basinMask  = 0.0f;
+            ms.ridgeRim   = exp(-pow((archSweep - 0.50f) * 12.0f, 2.0f)) * 0.55f;
+            ms.strataTone = subtleBand;
+            return ms;
+        }
+
+        /* 8: Modern Ma Sanctuary — smooth minimalist sanctuary curves & calm #000000 Ma channels */
+        const float ribbonFlow = oriented.y * 1.15f * uniforms.terrain_scale
+                               + (0.28f + 0.34f * warpAmt) * sin(oriented.x * 1.25f + gSeed * 0.19f)
+                               + 0.14f * cos(oriented.x * 2.35f - gSeed * 0.11f);
+        const float ribbonVal = 0.5f + 0.5f * cos(ribbonFlow * 2.35f);
+        const float contrasted = clamp((ribbonVal - 0.42f) * uniforms.elevation_contrast + 0.48f, 0.0f, 1.0f);
+        const float maBasin = 1.0f - smoothstep(0.14f, 0.34f, contrasted);
+        const float meniscus = exp(-pow((contrasted - 0.33f) * 11.0f, 2.0f));
+        ms.elevation  = contrasted;
+        ms.basinMask  = maBasin;
+        ms.ridgeRim   = meniscus;
+        ms.strataTone = clamp(0.5f + 0.5f * sin(oriented.x * 1.6f + phaseShift), 0.0f, 1.0f);
+        return ms;
+    }
+
+    /* --- Two-Pass Domain-Warped Nature Landscape Biomes (0..5) --- */
     const float2 sp = oriented * uniforms.terrain_scale + uniforms.terrain_offset;
 
-    /* Pass 1 & Pass 2 Tectonic Domain Warping: f(sp + warp * r(q(sp))) */
     const float2 qWarp = float2(
         fbm2(sp + float2(gSeed * 0.13f, gSeed * 0.29f), erosion * 0.6f),
         fbm2(sp + float2(5.2f + gSeed * 0.19f, 1.3f), erosion * 0.6f)
@@ -312,24 +356,20 @@ static inline GeologySample getGeologicalHeight(float2 pt, constant KSSceneUnifo
     ) - 0.5f;
 
     const float2 wp = sp + warpAmt * 0.72f * rWarp;
-    const uint biome = uniforms.geology_biome;
 
     float rawElev = 0.5f;
     float strataTone = 0.5f;
 
     if (biome == (uint)KS_BIOME_VOLCANIC_BASALT) {
-        /* 0: Sharp terraced obsidian ridges & deep caldera fissures */
         const float ridges = ridgedMultifractal2(wp * 1.18f, erosion * 0.45f);
         const float macroCaldera = fbm2(wp * 0.52f + float2(3.1f, 7.4f), 0.75f);
         rawElev = clamp(ridges * 0.76f + macroCaldera * 0.34f - 0.08f, 0.0f, 1.0f);
         rawElev = mix(rawElev, smoothTerrace(rawElev, 5.0f, erosion * 0.5f), 0.42f + 0.45f * terraceAmt);
         strataTone = smoothstep(0.35f, 0.85f, ridges);
     } else if (biome == (uint)KS_BIOME_AEOLIAN_DUNES) {
-        /* 1: Asymmetric wind-sculpted desert crests with silky leeward shadow slopes */
         const float drift = (fbm2(wp * 0.58f, 0.80f) - 0.5f) * (1.2f + warpAmt * 0.8f);
         const float dunePhase = (sp.y * 1.85f + drift + 0.25f * sin(sp.x * 1.10f));
         const float cyc = fract(dunePhase);
-        /* Asymmetric Barchan profile: slow windward climb (0..0.74), crisp slip-face drop (0.74..1) */
         const float windward = smoothstep(0.0f, 0.74f, cyc);
         const float slipFace = 1.0f - smoothstep(0.74f, 1.0f, cyc);
         const float duneCrest = windward * slipFace / 0.74f;
@@ -337,21 +377,18 @@ static inline GeologySample getGeologicalHeight(float2 pt, constant KSSceneUnifo
         rawElev = clamp(duneCrest * 0.72f + macroSwell * 0.32f, 0.0f, 1.0f);
         strataTone = smoothstep(0.55f, 0.96f, duneCrest);
     } else if (biome == (uint)KS_BIOME_KARST_TERRACES) {
-        /* 2: Stepped travertine pools and smooth eroded contour ledges */
         const float baseKarst = fbm2(wp * 0.92f, 0.45f + 0.45f * erosion);
         const float poolSteps = 5.0f + floor(terraceAmt * 4.0f);
         const float terraced = smoothTerrace(baseKarst, poolSteps, 0.18f + 0.55f * erosion);
         rawElev = mix(baseKarst, terraced, 0.72f + 0.25f * terraceAmt);
         strataTone = fract(baseKarst * poolSteps);
     } else if (biome == (uint)KS_BIOME_GLACIAL_FJORD) {
-        /* 3: Fractured Voronoi crystalline plates separated by dark abyssal channels */
         const float2 vor = voronoiPlates(wp * 1.45f);
         const float channelMask = smoothstep(0.03f, mix(0.16f, 0.34f, erosion), vor.x);
         const float plateTilt = fbm2(wp * 0.75f, 0.75f) * 0.28f + vor.y * 0.24f;
         rawElev = channelMask * (0.58f + plateTilt);
         strataTone = vor.y;
     } else if (biome == (uint)KS_BIOME_SEDIMENTARY_STRATA) {
-        /* 4: Sweeping geological fault layers warped by tectonic folding */
         const float fold = fbm2(wp * 0.68f, 0.55f + 0.35f * erosion) * 1.65f;
         const float faultCoord = sp.y * 2.15f + fold * (0.85f + 0.75f * warpAmt);
         const float bandA = 0.5f + 0.5f * sin(faultCoord * 3.14159265f);
@@ -359,7 +396,6 @@ static inline GeologySample getGeologicalHeight(float2 pt, constant KSSceneUnifo
         rawElev = clamp(0.54f * bandA + 0.24f * bandB + 0.26f * (fold * 0.5f), 0.0f, 1.0f);
         strataTone = bandB;
     } else {
-        /* 5: Coastal Tide Flats (Karesansui Drift) — ultra-minimalist sandbars & Ma channels */
         const float tideFlow = fbm2(float2(wp.x * 0.55f, wp.y * 1.05f), 0.72f + 0.24f * erosion);
         const float sandbar = smoothstep(0.28f, 0.74f, tideFlow);
         const float microRipple = 0.5f + 0.5f * sin((wp.y * 5.2f + tideFlow * 3.4f));
@@ -372,10 +408,9 @@ static inline GeologySample getGeologicalHeight(float2 pt, constant KSSceneUnifo
         rawElev = mix(rawElev, stepped, terraceAmt * 0.78f);
     }
 
-    /* Apply sculptural elevation contrast & quiet #000000 negative-space basin threshold */
     const float contrasted = clamp((rawElev - 0.46f) * uniforms.elevation_contrast + 0.48f, 0.0f, 1.0f);
-    const float basinMask = 1.0f - smoothstep(0.14f, 0.42f, contrasted);
-    const float rimDiff = (contrasted - 0.36f) * 8.5f;
+    const float basinMask = 1.0f - smoothstep(0.12f, 0.34f, contrasted);
+    const float rimDiff = (contrasted - 0.34f) * 9.0f;
     const float ridgeRim = exp(-(rimDiff * rimDiff));
 
     GeologySample gs;
@@ -402,17 +437,17 @@ static inline GlassSample evaluateSurface(float2 pt, constant KSSceneUniforms &u
     const float patBlend = uniforms.pattern_blend;
     const float geoBlend = uniforms.flute_terrain_blend;
     const uint pat = uniforms.optical_pattern;
+    const bool isModern = (uniforms.geology_biome >= (uint)KS_BIOME_MODERN_SPLIT_PRISM);
 
-    /* Topographic refraction bends the glass flutes smoothly over geological contours */
+    const float bendScale = isModern ? 0.28f : 1.0f;
     const float terrainBend = (geoSlope.x * 0.065f + geoSlope.y * 0.045f + (geo.elevation - 0.5f) * 0.22f)
-                            * geoBlend;
+                            * geoBlend * bendScale;
 
     float primaryArch = 0.5f;
     float secondaryArch = 0.5f;
     float flutePhase = 0.0f;
 
     if (pat == (uint)KS_PATTERN_LINEAR_FLUTES) {
-        /* 0: Architectural Linear Flutes */
         flutePhase = (rotPt.x + terrainBend) * freq;
         primaryArch = smoothFluteArch(flutePhase);
         secondaryArch = 0.5f + 0.5f * cos(flutePhase * 2.0f);
@@ -421,7 +456,6 @@ static inline GlassSample evaluateSurface(float2 pt, constant KSSceneUniforms &u
             primaryArch = mix(primaryArch, 0.65f * primaryArch + 0.35f * subHarm, patBlend);
         }
     } else if (pat == (uint)KS_PATTERN_CROSS_REEDED) {
-        /* 1: Cross-Reeded Prismatic Glass (orthogonal woven diamond flutes) */
         const float phaseX = (rotPt.x + terrainBend) * freq;
         const float phaseY = (rotPt.y - terrainBend * 0.75f) * (freq * (0.68f + 0.32f * patBlend));
         const float archX = smoothFluteArch(phaseX);
@@ -430,7 +464,6 @@ static inline GlassSample evaluateSurface(float2 pt, constant KSSceneUniforms &u
         primaryArch = clamp(0.54f * archX + 0.46f * archY + 0.18f * archX * archY - 0.08f, 0.0f, 1.0f);
         secondaryArch = archY;
     } else if (pat == (uint)KS_PATTERN_WAVE_MOIRE) {
-        /* 2: Wave-Interference Moiré (dual phase-shifted angled sine silk gratings) */
         const float2 dirA = rot2(0.18f + 0.14f * patBlend) * rotPt;
         const float2 dirB = rot2(-0.18f - 0.14f * patBlend) * rotPt;
         const float phA = (dirA.x + terrainBend * 0.9f) * freq;
@@ -442,28 +475,23 @@ static inline GlassSample evaluateSurface(float2 pt, constant KSSceneUniforms &u
         primaryArch = clamp(mix(0.52f * gA + 0.48f * gB, gA * gB * 1.28f, 0.45f + 0.35f * patBlend), 0.0f, 1.0f);
         secondaryArch = moireEnv;
     } else if (pat == (uint)KS_PATTERN_HERRINGBONE) {
-        /* 3: Herringbone / Chevron Architectural Pleats */
         const float panelPitch = 2.6f + 2.4f * patBlend;
         const float zigCoord = rotPt.y * panelPitch;
         const float zigTri = 1.0f - 4.0f * abs(fract(zigCoord) - 0.5f);
-        /* Smooth chevron apex so glass fold normals stay crisp & anti-aliased */
         const float smoothZig = tanh(zigTri * 3.4f) / tanh(3.4f);
         flutePhase = (rotPt.x + smoothZig * 0.16f + terrainBend) * freq;
         primaryArch = smoothFluteArch(flutePhase);
         secondaryArch = 0.5f + 0.5f * smoothZig;
     } else if (pat == (uint)KS_PATTERN_CURL_STREAMLINES) {
-        /* 4: Organic Streamlines (Divergence-Free 2D Curl — zero closed circles) */
         const float2 curlVec = curlField2(rotPt * (0.85f + 0.55f * patBlend), uniforms.seed_phase);
         const float laminarAdvect = rotPt.x + 0.24f * curlVec.x + 0.14f * curlVec.y + terrainBend * 1.15f;
         flutePhase = laminarAdvect * freq;
         primaryArch = smoothFluteArch(flutePhase);
         secondaryArch = clamp(0.5f + 0.5f * curlVec.y, 0.0f, 1.0f);
     } else {
-        /* 5: Macro Lens Fresnel Bands (wide sweeping asymmetric cylindrical lenses) */
         const float macroFreq = max(freq * (0.16f + 0.10f * patBlend), 5.5f);
         const float sweep = (rotPt.x + 0.09f * sin(rotPt.y * 1.35f) + terrainBend * 1.25f) * macroFreq;
         const float bandCell = fract(sweep / 6.2831853f);
-        /* Parabolic cylindrical lens profile with smooth Fresnel step return */
         const float paraLens = 1.0f - pow(bandCell * 2.0f - 1.0f, 2.0f);
         const float stepReturn = smoothstep(0.0f, 0.08f, bandCell) * (1.0f - smoothstep(0.92f, 1.0f, bandCell));
         flutePhase = sweep;
@@ -471,11 +499,10 @@ static inline GlassSample evaluateSurface(float2 pt, constant KSSceneUniforms &u
         secondaryArch = smoothFluteArch(sweep * 3.0f);
     }
 
-    /* Attenuate flute height gracefully inside deep negative-space shadow basins (Ma) */
     const float channelAtten = mix(1.0f, 1.0f - geo.basinMask * 0.86f, geoBlend);
     const float fluteRelief = (primaryArch + 0.055f * secondaryArch * primaryArch)
                             * uniforms.flute_depth * channelAtten;
-    const float geoRelief = geo.elevation * (0.048f + 0.068f * geoBlend);
+    const float geoRelief = geo.elevation * (isModern ? 0.018f : (0.048f + 0.068f * geoBlend));
 
     GlassSample gs;
     gs.height        = geoRelief + fluteRelief;
@@ -499,18 +526,18 @@ static inline float computeSolarShadow(
     const float tanElev = max(solar.keyDir.z / max(length(solar.keyDir.xy), 0.08f), 0.14f);
 
     float shadow = 1.0f;
-    const float stepDists[5] = { 0.026f, 0.064f, 0.118f, 0.190f, 0.285f };
-    for (int idx = 0; idx < 5; ++idx) {
+    const float stepDists[4] = { 0.030f, 0.080f, 0.155f, 0.250f };
+    for (int idx = 0; idx < 4; ++idx) {
         const float dist = stepDists[idx];
         const GlassSample occ = evaluateSurface(pt + horizDir * dist, uniforms);
-        const float rayH = baseHeight + dist * tanElev * 0.42f;
+        const float rayH = baseHeight + dist * tanElev * 0.44f;
         const float excess = occ.height - rayH;
         if (excess > 0.0f) {
-            const float penumbra = clamp(1.0f - (excess * 13.5f) / (0.20f + dist * 2.3f), 0.15f, 1.0f);
+            const float penumbra = clamp(1.0f - (excess * 12.0f) / (0.22f + dist * 2.4f), 0.22f, 1.0f);
             shadow = min(shadow, penumbra);
         }
     }
-    return mix(1.0f, shadow, solar.shadowSoftness * 0.88f);
+    return mix(1.0f, shadow, solar.shadowSoftness * 0.84f);
 }
 
 static inline float ggxDistribution(float ndoth, float roughness) {
@@ -520,8 +547,14 @@ static inline float ggxDistribution(float ndoth, float roughness) {
     return a2 / (3.14159265f * denom * denom + 1e-6f);
 }
 
-static inline float3 acesToneMap(float3 col) {
-    return clamp((col * (2.51f * col + 0.03f)) / (col * (2.43f * col + 0.59f) + 0.14f), 0.0f, 1.0f);
+static inline float3 softShoulderToneMap(float3 col) {
+    /* Hue-preserving Reinhard-shoulder curve so separated pigment zones never desaturate or muddy */
+    const float peak = max(col.r, max(col.g, col.b));
+    if (peak <= 1e-5f) {
+        return float3(0.0f);
+    }
+    const float mappedPeak = (peak * (1.0f + peak * 0.18f)) / (1.0f + peak);
+    return col * (mappedPeak / peak);
 }
 
 static inline float3 linearToSRGB(float3 col) {
@@ -530,33 +563,51 @@ static inline float3 linearToSRGB(float3 col) {
     return select(hi, lo, col <= 0.0031308f);
 }
 
-/* Proportional Pigment Proportional Geological & Optical Backdrop (70% Base : 24% Stratum : 6% Rim) */
+/* -------------------------------------------------------------------------- */
+/* Crisp Pigment Zone Separation Backdrop (Zero Cross-Channel Muddying)       */
+/* -------------------------------------------------------------------------- */
+
 static inline float3 evaluateRefractedBackdrop(
     GlassSample samp,
     HarmonyPalette harmony,
     constant KSSceneUniforms &uniforms
 ) {
-    const float3 oledAbyss = float3(0.0005f, 0.0006f, 0.0007f);
-    const float geoElev = samp.geo.elevation;
-    const float archBody = smoothstep(0.08f, 0.88f, samp.fluteArch);
-    const float geoBlend = uniforms.flute_terrain_blend;
+    const float3 oledAbyss = float3(0.0004f, 0.0005f, 0.0006f);
+    const uint count = clamp(uniforms.active_color_count, 1u, 4u);
+    const float sep = clamp(uniforms.color_separation, 0.0f, 1.0f);
+    const float edgeSoft = mix(0.22f, 0.014f, sep);
 
-    /* 68-72% Dominant atmospheric base across elevated plateaus & glass flutes */
-    const float domWeight = mix(
-        0.24f + 0.68f * archBody,
-        (0.18f + 0.62f * archBody) * smoothstep(0.18f, 0.86f, geoElev),
-        geoBlend
+    /* Combine macro architectural/geological elevation with subtle facet offset */
+    const float facetShift = (samp.fluteArch - 0.5f) * mix(0.18f, 0.06f, sep)
+                           + (samp.secondaryArch - 0.5f) * 0.05f;
+    const float zCoord = clamp(
+        samp.geo.elevation * 0.86f + samp.geo.strataTone * 0.14f + facetShift,
+        0.0f,
+        1.0f
     );
-    float3 bed = mix(oledAbyss + harmony.shadowTint * 0.18f, harmony.dominantBase * 0.64f, domWeight);
 
-    /* 22-26% Secondary refracted wave along geological strata ledges & secondary optical crests */
-    const float secSignal = pow(clamp(samp.fluteArch, 0.0f, 1.0f), 1.9f) * (0.35f + 0.65f * samp.secondaryArch)
-                          + samp.geo.strataTone * 0.34f * geoBlend
-                          + samp.geo.ridgeRim * 0.42f * geoBlend;
-    bed = mix(bed, harmony.refractedWave * 0.66f, clamp(secSignal * 0.52f, 0.0f, 0.72f));
+    float3 pigment;
+    if (count == 1u) {
+        pigment = mix(harmony.zonePrimary * 0.45f, harmony.zonePrimary, smoothstep(0.15f, 0.85f, zCoord));
+    } else if (count == 2u) {
+        const float t12 = smoothstep(0.56f - edgeSoft, 0.56f + edgeSoft, zCoord);
+        pigment = mix(harmony.zonePrimary, harmony.zoneSecondary, t12);
+    } else if (count == 3u) {
+        const float t12 = smoothstep(0.50f - edgeSoft, 0.50f + edgeSoft, zCoord);
+        const float t23 = smoothstep(0.78f - edgeSoft, 0.78f + edgeSoft, zCoord);
+        pigment = mix(harmony.zonePrimary, harmony.zoneSecondary, t12);
+        pigment = mix(pigment, harmony.zoneAccent, t23);
+    } else {
+        const float t01 = smoothstep(0.28f - edgeSoft, 0.28f + edgeSoft, zCoord);
+        const float t12 = smoothstep(0.56f - edgeSoft, 0.56f + edgeSoft, zCoord);
+        const float t23 = smoothstep(0.80f - edgeSoft, 0.80f + edgeSoft, zCoord);
+        pigment = mix(harmony.zoneShelf, harmony.zonePrimary, t01);
+        pigment = mix(pigment, harmony.zoneSecondary, t12);
+        pigment = mix(pigment, harmony.zoneAccent, t23);
+    }
 
-    /* Deep basins & fissures settle into calm negative-space OLED shadow (Ma) */
-    return mix(bed, oledAbyss, samp.geo.basinMask * geoBlend * 0.92f);
+    /* Deep negative-space Ma basins settle cleanly to obsidian without tinting surrounding pigments */
+    return mix(pigment, oledAbyss, samp.geo.basinMask * uniforms.flute_terrain_blend * 0.94f);
 }
 
 static inline float3 sampleOpticalEnvironment(
@@ -565,17 +616,17 @@ static inline float3 sampleOpticalEnvironment(
     SolarLightingState solar
 ) {
     const float3 dn = normalize(dir);
-    float3 col = float3(0.0008f, 0.0010f, 0.0012f);
+    float3 col = float3(0.001f, 0.0012f, 0.0015f);
 
-    const float zenith = pow(clamp(dn.z * 0.5f + 0.5f, 0.0f, 1.0f), 3.6f);
+    const float zenith = pow(clamp(dn.z * 0.5f + 0.5f, 0.0f, 1.0f), 3.4f);
     col += solar.skyZenithTint * zenith;
 
     const float keyAlign = clamp(dot(dn, solar.keyDir), 0.0f, 1.0f);
-    col += solar.keyTint * 0.42f * pow(keyAlign, 9.0f);
-    col += solar.keyTint * 0.88f * pow(keyAlign, 42.0f);
+    col += solar.keyTint * 0.36f * pow(keyAlign, 10.0f);
+    col += solar.keyTint * 0.78f * pow(keyAlign, 44.0f);
 
     const float rimAlign = clamp(dot(dn, solar.rimDir), 0.0f, 1.0f);
-    col += mix(harmony.refractedWave, harmony.specularAccent, 0.50f) * 0.28f * pow(rimAlign, 12.0f);
+    col += harmony.zoneAccent * 0.22f * pow(rimAlign, 14.0f);
     return col;
 }
 
@@ -598,40 +649,40 @@ static inline float3 renderOpticalSample(
 
     const float2 grad = float2(cR.height - cL.height, cU.height - cD.height) / (2.0f * eps);
     const float steepness = length(grad);
-    const float3 norm = normalize(float3(-grad.x * 1.18f, -grad.y * 1.18f, 1.0f));
+    const float3 norm = normalize(float3(-grad.x * 1.16f, -grad.y * 1.16f, 1.0f));
 
     const float laplacian = ((cL.height + cR.height + cD.height + cU.height) * 0.25f - cur.height)
                           / (eps * eps);
 
-    const float presence = 1.0f - cur.geo.basinMask * uniforms.flute_terrain_blend * 0.88f;
-    const float troughFactor = smoothstep(0.02f, 0.54f, cur.fluteArch);
-    const float grooveAO = mix(0.015f, 1.0f, troughFactor)
-                         * exp(-max(laplacian, 0.0f) * 0.007f)
-                         * exp(-steepness * 0.14f);
-    const float creviceAO = mix(0.04f, grooveAO, presence) + cur.geo.ridgeRim * 0.30f * uniforms.flute_terrain_blend;
+    const float presence = 1.0f - cur.geo.basinMask * uniforms.flute_terrain_blend * 0.90f;
+    const float troughFactor = smoothstep(0.02f, 0.52f, cur.fluteArch);
+    const float grooveShade = mix(0.20f, 1.04f, troughFactor)
+                            * exp(-max(laplacian, 0.0f) * 0.005f)
+                            * exp(-steepness * 0.10f);
+    const float crystalRelief = mix(0.05f, grooveShade, presence);
 
     const float solarShadow = computeSolarShadow(pt, cur.height, solar, uniforms);
 
-    const float ridgeCrown = smoothstep(0.54f, 0.99f, cur.fluteArch) * smoothstep(-0.1f, 4.0f, -laplacian);
+    const float ridgeCrown = smoothstep(0.56f, 0.99f, cur.fluteArch) * smoothstep(-0.1f, 4.0f, -laplacian);
     const float terraceCrown = cur.geo.ridgeRim * uniforms.flute_terrain_blend;
-    const float topEdgeMask = clamp(ridgeCrown * 1.08f + terraceCrown * 0.95f, 0.0f, 1.0f);
+    const float topEdgeMask = clamp(ridgeCrown * 1.05f + terraceCrown * 0.85f, 0.0f, 1.0f);
 
     const float2 screenOffset = (uv * 2.0f - 1.0f) * float2(res.x / minDim, res.y / minDim);
-    const float3 viewDir = normalize(float3(-screenOffset * 0.13f, 1.0f));
+    const float3 viewDir = normalize(float3(-screenOffset * 0.12f, 1.0f));
     const float ndotv = clamp(dot(norm, viewDir), 0.0f, 1.0f);
 
-    /* Chromatic Snell refraction across the 6 optical glass patterns */
+    /* Low-iron clear optical glass refraction slicing cleanly across separated pigment zones */
     const float refScale = uniforms.refraction_strength;
-    const float2 sunBias = (uniforms.solar_enabled != 0u) ? (solar.keyDir.xy * 0.018f * refScale) : float2(0.0f);
-    const float3 trR = refract(-viewDir, norm, 1.0f / (1.0f + 0.45f * max(refScale, 0.05f)));
+    const float2 sunBias = (uniforms.solar_enabled != 0u) ? (solar.keyDir.xy * 0.016f * refScale) : float2(0.0f);
+    const float3 trR = refract(-viewDir, norm, 1.0f / (1.0f + 0.48f * max(refScale, 0.05f)));
     const float3 trG = refract(-viewDir, norm, 1.0f / (1.0f + 0.51f * max(refScale, 0.05f)));
-    const float3 trB = refract(-viewDir, norm, 1.0f / (1.0f + 0.57f * max(refScale, 0.05f)));
+    const float3 trB = refract(-viewDir, norm, 1.0f / (1.0f + 0.54f * max(refScale, 0.05f)));
 
-    const float glassDepth = (0.060f + cur.fluteArch * 0.045f + terraceCrown * 0.022f)
-                           * refScale * (0.12f + 0.88f * presence);
-    const float2 pR = pt + trR.xy * glassDepth * 1.10f - sunBias;
-    const float2 pG = pt + trG.xy * glassDepth - sunBias * 0.85f;
-    const float2 pB = pt + trB.xy * glassDepth * 0.90f - sunBias * 0.70f;
+    const float glassDepth = (0.075f + cur.fluteArch * 0.055f + terraceCrown * 0.020f)
+                           * refScale * (0.15f + 0.85f * presence);
+    const float2 pR = pt + trR.xy * glassDepth * 1.05f - sunBias;
+    const float2 pG = pt + trG.xy * glassDepth - sunBias * 0.92f;
+    const float2 pB = pt + trB.xy * glassDepth * 0.95f - sunBias * 0.84f;
 
     const GlassSample subR = evaluateSurface(pR, uniforms);
     const GlassSample subG = evaluateSurface(pG, uniforms);
@@ -642,32 +693,12 @@ static inline float3 renderOpticalSample(
     refractedSub.g = evaluateRefractedBackdrop(subG, harmony, uniforms).g;
     refractedSub.b = evaluateRefractedBackdrop(subB, harmony, uniforms).b;
 
-    float3 envRefract;
-    envRefract.r = sampleOpticalEnvironment(float3(trR.xy, abs(trR.z)), harmony, solar).r;
-    envRefract.g = sampleOpticalEnvironment(float3(trG.xy, abs(trG.z)), harmony, solar).g;
-    envRefract.b = sampleOpticalEnvironment(float3(trB.xy, abs(trB.z)), harmony, solar).b;
+    /* Neutral water-clear crystal transmission preserves 100% pure pigment separation */
+    const float3 clearGlass = refractedSub * crystalRelief * mix(0.42f, 1.0f, solarShadow);
 
-    const float3 domTint = clamp(harmony.dominantBase, 0.02f, 1.0f);
-    const float3 sigma = mix(float3(2.15f), float3(0.95f) + (1.0f - domTint) * 1.75f, 0.74f)
-                       * solar.absorptionRelief;
-    const float opticalDepth = 0.45f + (1.0f - cur.fluteArch) * 1.50f + steepness * 0.28f;
-    const float3 absorption = exp(-opticalDepth * sigma);
-
-    const float3 refractedGlass = (refractedSub * 1.42f + envRefract * 0.40f * presence)
-                                * absorption
-                                * mix(0.38f, 1.0f, solarShadow);
-
-    const float sunPhaseShift = dot(solar.keyDir.xy, float2(1.4f, 0.8f));
-    const float causticBand = pow(clamp(sin(cur.flutePhase - sunPhaseShift) * 0.5f + 0.5f, 0.0f, 1.0f), 4.2f)
-                            * cur.fluteArch * presence;
-    const float3 internalCaustic = mix(harmony.refractedWave * 0.24f, solar.keyTint * 0.18f, 0.38f)
-                                 * (causticBand * 0.66f + terraceCrown * 0.36f)
-                                 * solarShadow;
-
-    /* Restrained 5-10% Specular Ridge & Geological Terrace Glints + Ambient Melodic Note Pulse */
     const float3 refl = reflect(-viewDir, norm);
-    const float f0 = 0.050f * presence;
-    const float fresnel = f0 + (1.0f - f0) * pow(1.0f - ndotv, 4.4f) * presence;
+    const float f0 = 0.042f * presence;
+    const float fresnel = f0 + (1.0f - f0) * pow(1.0f - ndotv, 4.6f) * presence;
     const float3 envReflect = sampleOpticalEnvironment(refl, harmony, solar);
 
     const float3 lKey = solar.keyDir;
@@ -675,56 +706,40 @@ static inline float3 renderOpticalSample(
     const float ndotlKey = clamp(dot(norm, lKey), 0.0f, 1.0f);
     const float ndothKey = clamp(dot(norm, hKey), 0.0f, 1.0f);
 
-    const float specSharp = min(ggxDistribution(ndothKey, 0.068f) * 0.098f, 0.88f);
-    const float specSatin = ggxDistribution(ndothKey, 0.22f) * 0.14f;
-    const float noteGlow  = 1.0f + 0.16f * clamp(uniforms.note_pulse, 0.0f, 1.0f);
-    const float specGate = (0.04f + 0.96f * topEdgeMask)
+    const float specSharp = min(ggxDistribution(ndothKey, 0.068f) * 0.095f, 0.85f);
+    const float specSatin = ggxDistribution(ndothKey, 0.20f) * 0.11f;
+    const float specGate = (0.03f + 0.97f * topEdgeMask)
                          * uniforms.specular_intensity
-                         * noteGlow
                          * solarShadow
-                         * (presence * 0.86f + terraceCrown * 0.85f);
+                         * (presence * 0.88f + terraceCrown * 0.80f);
 
-    const float3 accentTint = mix(harmony.specularAccent, solar.keyTint, (uniforms.solar_enabled != 0u) ? 0.55f : 0.25f);
-    const float3 keyHighlight = (accentTint * specSharp + mix(harmony.refractedWave, accentTint, 0.65f) * specSatin)
+    const float3 keyHighlight = (solar.keyTint * specSharp + harmony.zoneAccent * specSatin)
                               * ndotlKey * specGate;
 
     const float3 lRim = solar.rimDir;
     const float3 hRim = normalize(lRim + viewDir);
     const float ndotlRim = clamp(dot(norm, lRim), 0.0f, 1.0f);
     const float ndothRim = clamp(dot(norm, hRim), 0.0f, 1.0f);
-    const float specRim = min(ggxDistribution(ndothRim, 0.16f) * 0.082f, 0.48f);
-    const float3 counterRim = mix(harmony.shadowTint * 2.2f, harmony.specularAccent, 0.45f)
-                            * specRim * ndotlRim * presence * uniforms.specular_intensity;
-    const float3 melodicPulseSheen = harmony.specularAccent
-                                   * (0.040f * clamp(uniforms.note_pulse, 0.0f, 1.0f))
-                                   * topEdgeMask * presence;
+    const float specRim = min(ggxDistribution(ndothRim, 0.16f) * 0.070f, 0.42f);
+    const float3 counterRim = harmony.zoneAccent * specRim * ndotlRim * presence * uniforms.specular_intensity;
 
-    float3 color = mix(refractedGlass, envReflect * (0.50f + 0.62f * topEdgeMask), fresnel * 0.86f)
-                 * clamp(creviceAO + terraceCrown * 0.35f, 0.0f, 1.15f)
-                 + internalCaustic
+    float3 color = mix(clearGlass, envReflect * (0.45f + 0.55f * topEdgeMask), fresnel * 0.65f)
                  + keyHighlight
-                 + counterRim
-                 + melodicPulseSheen;
+                 + counterRim;
 
-    color *= (1.0f - cur.geo.basinMask * uniforms.flute_terrain_blend * 0.84f);
+    color *= (1.0f - cur.geo.basinMask * uniforms.flute_terrain_blend * 0.88f);
 
     const float2 vigCoord = uv * 2.0f - 1.0f;
-    const float vigRaw = 1.0f - dot(vigCoord * float2(0.50f, 0.56f), vigCoord * float2(0.50f, 0.56f));
+    const float vigRaw = 1.0f - dot(vigCoord * float2(0.42f, 0.46f), vigCoord * float2(0.42f, 0.46f));
     const float vig = smoothstep(0.0f, 1.0f, clamp(vigRaw, 0.0f, 1.0f));
-    color *= (0.20f + 0.80f * vig);
-
-    if (res.y > res.x) {
-        const float topCalm = smoothstep(0.60f, 0.97f, uv.y);
-        color *= mix(1.0f, 0.38f, topCalm);
-    }
+    color *= (0.42f + 0.58f * vig);
 
     const float lum = dot(color, float3(0.2126f, 0.7152f, 0.0722f));
-    const float oledToe = smoothstep(0.0014f, 0.011f, lum);
+    const float oledToe = smoothstep(0.0008f, 0.006f, lum);
     color *= oledToe;
 
     color *= solar.exposureScale;
-    color = acesToneMap(color);
-    color = max(color - 0.0008f, 0.0f) / (1.0f - 0.0008f);
+    color = softShoulderToneMap(color);
     return linearToSRGB(clamp(color, 0.0f, 1.0f));
 }
 

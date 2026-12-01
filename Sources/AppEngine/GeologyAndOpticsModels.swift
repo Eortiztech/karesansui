@@ -57,7 +57,22 @@ public enum OpticalPattern: UInt32, CaseIterable, Identifiable, Sendable, Codabl
     }
 }
 
-/// Curated baseline parameters for each sculptural geological biome.
+/// Top-level surface family grouping Modern Original architectural styles & Nature Landscapes.
+public enum SurfaceCategory: String, CaseIterable, Identifiable, Sendable, Codable {
+    case modernOriginal
+    case natureLandscapes
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .modernOriginal:   return "Modern Original"
+        case .natureLandscapes: return "Nature Landscapes"
+        }
+    }
+}
+
+/// Curated baseline parameters for each Modern Original or Nature Landscape surface.
 public struct BiomeMorphology: Sendable, Equatable {
     public let scale: Float
     public let warp: Float
@@ -67,7 +82,7 @@ public struct BiomeMorphology: Sendable, Equatable {
     public let contrast: Float
 }
 
-/// Six two-pass domain-warped procedural geological landscape biomes.
+/// Nine surface models: 6 Nature Geological Biomes (0..5) + 3 Modern Original Studio Styles (6..8).
 public enum GeologyBiome: UInt32, CaseIterable, Identifiable, Sendable, Codable {
     case volcanicBasalt = 0
     case aeolianDunes = 1
@@ -75,8 +90,26 @@ public enum GeologyBiome: UInt32, CaseIterable, Identifiable, Sendable, Codable 
     case glacialFjord = 3
     case sedimentaryStrata = 4
     case coastalTideFlats = 5
+    case modernSplitPrism = 6
+    case modernMonolith = 7
+    case modernMaSanctuary = 8
 
     public var id: UInt32 { rawValue }
+
+    public var category: SurfaceCategory {
+        rawValue >= 6 ? .modernOriginal : .natureLandscapes
+    }
+
+    public static var modernCases: [GeologyBiome] {
+        [.modernSplitPrism, .modernMonolith, .modernMaSanctuary]
+    }
+
+    public static var natureCases: [GeologyBiome] {
+        [
+            .volcanicBasalt, .aeolianDunes, .karstTerraces,
+            .glacialFjord, .sedimentaryStrata, .coastalTideFlats
+        ]
+    }
 
     public var title: String {
         switch self {
@@ -86,6 +119,9 @@ public enum GeologyBiome: UInt32, CaseIterable, Identifiable, Sendable, Codable 
         case .glacialFjord:      return "Glacial Fjord & Pack Ice"
         case .sedimentaryStrata: return "Sedimentary Canyon Strata"
         case .coastalTideFlats:  return "Coastal Tide Flats (Ma)"
+        case .modernSplitPrism:  return "Modern Split Prism"
+        case .modernMonolith:    return "Modern Monolith Glass"
+        case .modernMaSanctuary: return "Modern Ma Sanctuary"
         }
     }
 
@@ -97,6 +133,9 @@ public enum GeologyBiome: UInt32, CaseIterable, Identifiable, Sendable, Codable 
         case .glacialFjord:      return "Glacial Fjord"
         case .sedimentaryStrata: return "Canyon Strata"
         case .coastalTideFlats:  return "Tide Flats"
+        case .modernSplitPrism:  return "Split Prism"
+        case .modernMonolith:    return "Monolith Glass"
+        case .modernMaSanctuary: return "Ma Sanctuary"
         }
     }
 
@@ -108,6 +147,9 @@ public enum GeologyBiome: UInt32, CaseIterable, Identifiable, Sendable, Codable 
         case .glacialFjord:      return "snowflake"
         case .sedimentaryStrata: return "align.horizontal.left.fill"
         case .coastalTideFlats:  return "water.waves.and.arrow.down"
+        case .modernSplitPrism:  return "rectangle.split.2x1.fill"
+        case .modernMonolith:    return "rectangle.portrait.split.2x1"
+        case .modernMaSanctuary: return "water.waves"
         }
     }
 
@@ -125,18 +167,27 @@ public enum GeologyBiome: UInt32, CaseIterable, Identifiable, Sendable, Codable 
             return BiomeMorphology(scale: 1.10, warp: 1.15, terracing: 0.42, erosion: 0.52, blend: 0.78, contrast: 1.24)
         case .coastalTideFlats:
             return BiomeMorphology(scale: 0.88, warp: 0.74, terracing: 0.18, erosion: 0.84, blend: 0.74, contrast: 1.14)
+        case .modernSplitPrism:
+            return BiomeMorphology(scale: 1.00, warp: 0.18, terracing: 0.25, erosion: 0.60, blend: 0.72, contrast: 1.20)
+        case .modernMonolith:
+            return BiomeMorphology(scale: 0.92, warp: 0.12, terracing: 0.10, erosion: 0.80, blend: 0.65, contrast: 1.15)
+        case .modernMaSanctuary:
+            return BiomeMorphology(scale: 0.95, warp: 0.38, terracing: 0.00, erosion: 0.85, blend: 0.84, contrast: 1.26)
         }
     }
 
     public static func fromSlug(_ slug: String) -> GeologyBiome? {
         switch slug.lowercased() {
-        case "volcanic", "basalt", "caldera": return .volcanicBasalt
-        case "dunes", "aeolian", "sand":      return .aeolianDunes
-        case "karst", "terraces", "limestone": return .karstTerraces
-        case "glacial", "fjord", "ice":       return .glacialFjord
-        case "strata", "canyon", "sediment":  return .sedimentaryStrata
-        case "tide", "coastal", "zen", "ma":  return .coastalTideFlats
-        default:                              return nil
+        case "volcanic", "basalt", "caldera":     return .volcanicBasalt
+        case "dunes", "aeolian", "sand":          return .aeolianDunes
+        case "karst", "terraces", "limestone":    return .karstTerraces
+        case "glacial", "fjord", "ice":           return .glacialFjord
+        case "strata", "canyon", "sediment":      return .sedimentaryStrata
+        case "tide", "coastal":                   return .coastalTideFlats
+        case "modern", "prism", "split", "dual":  return .modernSplitPrism
+        case "monolith", "mono", "studio":        return .modernMonolith
+        case "sanctuary", "ma", "zen", "original": return .modernMaSanctuary
+        default:                                  return nil
         }
     }
 }

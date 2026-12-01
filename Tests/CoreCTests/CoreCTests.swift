@@ -3,15 +3,8 @@ import Foundation
 import ShaderTypes
 import Testing
 
-@Suite("CoreC Zero-Ring Optics, 6 Geological Biomes, 176B Uniform ABI & 7-Loop Tape Contracts")
+@Suite("CoreC Zero-Ring Optics, 9 Modern & Nature Surface Models & 176B Uniform ABI Contracts")
 struct CoreCTests {
-    private static func allocateAlignedArena() -> UnsafeMutableRawPointer {
-        let size = Int(KS_AUDIO_ARENA_BYTES)
-        let raw = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
-        raw.initializeMemory(as: UInt8.self, repeating: 0, count: size)
-        return raw
-    }
-
     @Test("Shared C/Metal KSSceneUniforms satisfies strict 16-byte alignment invariants (176B)")
     func structAlignmentInvariants() {
         #expect(MemoryLayout<KSSceneUniforms>.size == 176)
@@ -38,7 +31,7 @@ struct CoreCTests {
             seed: 0xABCD_1234,
             geology_seed: 0x7788_5566,
             optical_pattern: 0,
-            geology_biome: 0,
+            geology_biome: 6,
             active_color_count: 9,
             flute_density: 1.15,
             flute_depth: 0.95,
@@ -46,91 +39,54 @@ struct CoreCTests {
             specular_intensity: 1.05,
             rotation_degrees: 18.0,
             pattern_blend: 0.35,
-            terrain_scale: 1.25,
-            domain_warp: 0.95,
-            strata_terracing: 0.48,
-            erosion_smoothness: 0.28,
-            flute_terrain_blend: 0.82,
+            terrain_scale: 1.10,
+            domain_warp: 0.45,
+            strata_terracing: 0.30,
+            erosion_smoothness: 0.50,
+            flute_terrain_blend: 0.78,
             strata_angle_degrees: -24.0,
-            elevation_contrast: 1.30,
-            color1_r: 0.15, color1_g: 0.24, color1_b: 0.18,
-            color2_r: 0.26, color2_g: 0.47, color2_b: 0.26,
-            color3_r: 0.76, color3_g: 0.77, color3_b: 0.58,
-            color4_r: 0.31, color4_g: 0.07, color4_b: 0.27,
-            theme_id: 1,
+            elevation_contrast: 1.25,
+            color_separation: 0.88,
+            color1_r: 0.85, color1_g: 0.40, color1_b: 0.16,
+            color2_r: 0.00, color2_g: 0.58, color2_b: 0.65,
+            color3_r: 0.95, color3_g: 0.85, color3_b: 0.55,
+            color4_r: 0.12, color4_g: 0.18, color4_b: 0.24,
             samples: 4,
             solar_enabled: 1,
             solar_altitude: 14.5,
             solar_azimuth: 96.0,
-            solar_warmth: 0.7,
-            note_pulse: 0.42
+            solar_warmth: 0.7
         )
     }
 
-    @Test("All 6 optical patterns and 6 geological biomes generate distinct deterministic 176B uniform blocks")
-    func deterministicSixPatternAndSixBiomeGeneration() {
+    @Test("All 6 optical patterns and all 9 Modern + Nature surfaces generate distinct 176B blocks")
+    func deterministicSixPatternAndNineSurfaceGeneration() {
         var cfg = Self.makeSampleCConfig()
         var refA = KSSceneUniforms()
         var refB = KSSceneUniforms()
-        ks_generate_scene(&cfg, 5_120, 2_880, &refA)
-        ks_generate_scene(&cfg, 5_120, 2_880, &refB)
+        ks_generate_scene(&cfg, 2_560, 1_600, &refA)
+        ks_generate_scene(&cfg, 2_560, 1_600, &refB)
 
-        let digestA = ks_hash_scene_uniforms(&refA)
-        let digestB = ks_hash_scene_uniforms(&refB)
-        #expect(digestA == digestB)
+        #expect(ks_hash_scene_uniforms(&refA) == ks_hash_scene_uniforms(&refB))
         #expect(refA.active_color_count == 4)
-        #expect(abs(refA.note_pulse - 0.42) < 0.0001)
+        #expect(abs(refA.color_separation - 0.88) < 0.0001)
 
         var patternDigests = Set<UInt64>()
         for pat in UInt32(0)..<6 {
             cfg.optical_pattern = pat
             var out = KSSceneUniforms()
-            ks_generate_scene(&cfg, 5_120, 2_880, &out)
+            ks_generate_scene(&cfg, 2_560, 1_600, &out)
             patternDigests.insert(ks_hash_scene_uniforms(&out))
         }
         #expect(patternDigests.count == 6)
 
-        var biomeDigests = Set<UInt64>()
-        for biome in UInt32(0)..<6 {
+        var surfaceDigests = Set<UInt64>()
+        for biome in UInt32(0)..<9 {
             cfg.geology_biome = biome
             var out = KSSceneUniforms()
-            ks_generate_scene(&cfg, 5_120, 2_880, &out)
-            biomeDigests.insert(ks_hash_scene_uniforms(&out))
+            ks_generate_scene(&cfg, 2_560, 1_600, &out)
+            surfaceDigests.insert(ks_hash_scene_uniforms(&out))
         }
-        #expect(biomeDigests.count == 6)
-    }
-
-    @Test("Asynchronous 7-loop tape engine synthesizes felt-piano melodies, tape delay, and visual note pulse")
-    func asynchronousSevenLoopEngineAndVisualPulse() {
-        let rawArena = Self.allocateAlignedArena()
-        defer { rawArena.deallocate() }
-        let arenaPtr = rawArena.assumingMemoryBound(to: ks_audio_arena_t.self)
-
-        let eng = ks_audio_init(arenaPtr, 48_000.0)
-        #expect(eng != nil)
-
-        ks_audio_set_scene(eng, 0x2026_1130, 0)
-        ks_audio_set_loop_density(eng, 0.95)
-        ks_audio_set_solar_and_harmony(eng, true, 12.0, 66.0, 4)
-        ks_audio_reseed_loops(eng, 0x7788_99AA)
-
-        var left = [Float](repeating: 0, count: 2_048)
-        var right = [Float](repeating: 0, count: 2_048)
-        var maxPulse: Float = 0.0
-        var energyAcc: Double = 0.0
-
-        for block in 0..<40 {
-            if block == 24 {
-                ks_audio_set_solar_and_harmony(eng, true, 1.0, -20.0, 1)
-            }
-            ks_audio_process(eng, &left, &right, 2_048)
-            maxPulse = max(maxPulse, ks_audio_get_visual_pulse(eng))
-            for idx in 0..<2_048 {
-                #expect(left[idx].isFinite && right[idx].isFinite)
-                energyAcc += Double(left[idx] * left[idx] + right[idx] * right[idx])
-            }
-        }
-        #expect(energyAcc > 0.01)
-        #expect(maxPulse > 0.05)
+        #expect(surfaceDigests.count == 9)
     }
 }

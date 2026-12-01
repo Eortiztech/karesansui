@@ -10,7 +10,7 @@ struct HairlineDivider: View {
     }
 }
 
-/// Switches cleanly over the 6 studio inspector modules (shared by docked cards & floating NSPanels).
+/// Switches cleanly over the 5 visual studio inspector modules.
 struct ModuleContentBodyView: View {
     let module: WorkspaceModuleID
     @Bindable var viewModel: StudioViewModel
@@ -25,8 +25,6 @@ struct ModuleContentBodyView: View {
             HarmonyPaletteInspectorSection(viewModel: viewModel)
         case .solarLight:
             SolarInspectorSection(viewModel: viewModel)
-        case .soundscape:
-            SoundscapeControlCard(viewModel: viewModel)
         case .screenExport:
             ScreenExportModuleView(viewModel: viewModel)
         }
@@ -165,7 +163,7 @@ private struct ModularInspectorCard: View {
     }
 }
 
-/// Complete macOS Menu Bar Commands (`⌘G` Landscape, `⌘R` Optics, `⇧⌘R` Harmony, `⌘0` Reset Layout).
+/// Complete macOS Menu Bar Commands (`⌘G` Surface/Landscape, `⌘R` Optics, `⇧⌘R` Harmony, `⌘0` Reset).
 public struct StudioCommands: Commands {
     private let viewModel: StudioViewModel
 
@@ -175,7 +173,7 @@ public struct StudioCommands: Commands {
 
     public var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Randomize Geological Landscape") {
+            Button("Randomize Surface / Landscape") {
                 viewModel.randomizeLandscape(undoManager: nil)
             }
             .keyboardShortcut("g", modifiers: [.command])
@@ -218,6 +216,18 @@ public struct StudioCommands: Commands {
             .keyboardShortcut("w", modifiers: [.command, .shift])
         }
 
+        CommandMenu("Style") {
+            Button("Modern Original Styles") {
+                viewModel.selectSurfaceCategory(.modernOriginal, undoManager: nil)
+            }
+            .keyboardShortcut("m", modifiers: [.command, .shift])
+
+            Button("Nature Landscape Biomes") {
+                viewModel.selectSurfaceCategory(.natureLandscapes, undoManager: nil)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+        }
+
         CommandMenu("Modules") {
             ForEach(WorkspaceModuleID.allCases) { mod in
                 Button(
@@ -240,13 +250,6 @@ public struct StudioCommands: Commands {
                 }
                 .keyboardShortcut(shortcutKey(for: preset), modifiers: [.command])
             }
-        }
-
-        CommandMenu("Soundscape") {
-            Button(viewModel.isAudioPlaying ? "Mute Ambient Audio" : "Play Ambient Audio") {
-                viewModel.toggleAmbientAudio()
-            }
-            .keyboardShortcut("p", modifiers: [.command, .option])
         }
     }
 

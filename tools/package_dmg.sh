@@ -5,7 +5,7 @@ APP_NAME="Karesansui"
 CLI_NAME="karesansui-cli"
 BUNDLE_ID="tech.eortiz.karesansui"
 ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon"
-VERSION="${1:-1.8.0}"
+VERSION="${1:-2.0.0}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 XCASSETS_DIR="$REPO_ROOT/Sources/KaresansuiApp/Resources/Assets.xcassets"
@@ -17,7 +17,7 @@ DMG_PATH="$DIST_DIR/${APP_NAME}-macOS-arm64.dmg"
 rm -rf "$DIST_DIR"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources/include"
 
-echo "[1/6] Building release binaries ($APP_NAME & $CLI_NAME)..."
+echo "[1/6] Building release binaries ($APP_NAME & $CLI_NAME for Apple Silicon M1+ macOS 14.0+)..."
 swift build --package-path "$REPO_ROOT" -c release
 
 BIN_DIR="$(swift build --package-path "$REPO_ROOT" -c release --show-bin-path)"
@@ -42,7 +42,7 @@ ACTOOL_PLIST="$(mktemp -d)/assetcatalog_generated_info.plist"
 xcrun actool "$XCASSETS_DIR" \
     --compile "$APP_BUNDLE/Contents/Resources" \
     --platform macosx \
-    --minimum-deployment-target 15.0 \
+    --minimum-deployment-target 14.0 \
     --app-icon "$ASSETCATALOG_COMPILER_APPICON_NAME" \
     --output-partial-info-plist "$ACTOOL_PLIST" >/dev/null
 
@@ -74,7 +74,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.graphics-design</string>
     <key>LSMinimumSystemVersion</key>
-    <string>15.0</string>
+    <string>14.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>
@@ -91,22 +91,22 @@ codesign --verify --deep --strict "$APP_BUNDLE"
 echo "[5/6] Creating drag-and-drop Applications link and Quick Start guide..."
 ln -s /Applications "$STAGE_DIR/Applications"
 cat > "$STAGE_DIR/Quick Start.txt" <<EOF
-Karesansui v${VERSION} — Procedural Geology, Optical Glass, Pigment Harmony & Tape-Loop Studio
+Karesansui v${VERSION} — Open-License Freeware Optical Glass & Geological Wallpaper Studio
 Author: Eric Luis Ortiz (https://www.linkedin.com/in/eortiztech/)
+Compatibility: Apple Silicon M1 and later (macOS 14.0+, optimized for 8 GB - 16 GB unified memory)
+Companion Ambient Synth App: https://github.com/Eortiztech/rubberoom
 
 INSTALLATION:
   1. Drag Karesansui.app onto the Applications folder icon in this window.
   2. Launch Karesansui from /Applications or Spotlight.
-     - Cmd+G: Randomize procedural geological landscape (keeps pigment harmony locked)
-     - Shift+Cmd+R: Random Series I & Series II pigment harmony (smooth 60/120fps transition)
-     - Cmd+R: Randomize optical glass pattern & asynchronous tape loops
+     - Shift+Cmd+M / Shift+Cmd+N: Switch Modern Original vs. Nature Landscapes
+     - Cmd+G: Randomize surface or landscape (keeps pigment harmony locked)
+     - Shift+Cmd+R: Random Series I & Series II pigment harmony
+     - Cmd+R: Randomize optical glass pattern
      - Cmd+0: Reset modular inspector & dock floating utility panels
-     - Cmd+1 / Cmd+2 / Cmd+3 / Cmd+4: Switch Desktop 5K, Laptop 16:10, Mobile Portrait, Reference 6K
+     - Cmd+1 / Cmd+2 / Cmd+3 / Cmd+4: Switch Desktop 5K, Laptop 16:10 (2560x1600), Mobile, 6K
      - Cmd+E: Export 16-bit PNG
-     - Shift+Cmd+E: Export All 3 Screen Sizes (5K + 16:10 + Mobile Portrait)
      - Shift+Cmd+D: Export 24-Hour macOS Solar Dynamic .heic Wallpaper
-     - Shift+Cmd+I: Export Mobile Portrait Solar Frame Set
-     - Shift+Cmd+W: Set as macOS Desktop Wallpaper
 EOF
 
 echo "[6/6] Packaging compressed UDZO disk image..."
